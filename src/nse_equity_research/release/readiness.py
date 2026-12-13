@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import sys
 import tomllib
 from pathlib import Path
@@ -22,7 +23,8 @@ def audit_release_readiness(root: Path, python_version: tuple[int, int] | None =
         "config/settings.yaml", "config/usage_budget.yaml",
         "config/universe_active.csv", "dashboard/index.html",
         "dashboard/assets/app.js", "dashboard/assets/styles.css",
-        "dashboard/data/dashboard.json",
+        "dashboard/data/dashboard.json", "scripts/build_release_evidence_report.py",
+        "docs/RELEASE_ACCEPTANCE_EVIDENCE_BUILD_54.md", "BUILD_54_NOTES.md",
     ]
     missing_files = [item for item in required_files if not (root / item).is_file()]
     requires = project.get("requires-python", "")
@@ -49,13 +51,29 @@ def audit_release_readiness(root: Path, python_version: tuple[int, int] | None =
         "requirements_cover_project_dependencies": requirements_cover_dependencies,
         "active_universe_schema_valid": active_header_ok,
     }
+    manifest_path = root / "RELEASE_MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    validation = manifest.get("validation", {})
+    persistence = validation.get("github_actions_persistence_integration", {})
+    persistence_jobs = persistence.get("jobs", {}) if isinstance(persistence, dict) else {}
+    required_persistence_jobs = {
+        "publish-synthetic-state", "restore-on-fresh-runner",
+        "verify-second-fresh-runner", "cleanup-temporary-branch",
+    }
+    persistence_passed = (
+        isinstance(persistence, dict)
+        and persistence.get("status") == "USER_CONFIRMED_PASS"
+        and required_persistence_jobs.issubset(persistence_jobs)
+        and all(persistence_jobs.get(job) == "PASS" for job in required_persistence_jobs)
+    )
     blockers = []
     if not python_supported:
         blockers.append("Run acceptance tests on Python 3.11, 3.12 or 3.13; current runtime is outside the declared support range.")
     if not active_universe_populated:
         blockers.append("Active universe is empty; no genuine market-data research run can be accepted.")
     blockers.append("Yahoo ingestion, provider availability and data correctness require a separately authorised live acceptance run.")
-    blockers.append("GitHub Actions persistence across fresh runners requires executing the synthetic remote-branch integration workflow.")
+    if not persistence_passed:
+        blockers.append("GitHub Actions persistence across fresh runners requires a successful synthetic remote-branch integration workflow.")
     blockers.append("Historical strategy performance and point-in-time/survivorship controls remain unproven.")
     return {
         "audit_type": "offline_release_readiness",
@@ -71,10 +89,16 @@ def audit_release_readiness(root: Path, python_version: tuple[int, int] | None =
         "missing_files": missing_files,
         "active_universe_count": len(active_rows),
         "active_universe_populated": active_universe_populated,
+        "completed_validations": {
+            "github_actions_fresh_runner_persistence": persistence_passed,
+            "github_actions_persistence_evidence_basis": persistence.get("evidence_basis") if isinstance(persistence, dict) else None,
+            "github_actions_run_id_recorded": bool(persistence.get("run_id")) if isinstance(persistence, dict) else False,
+        },
         "acceptance_status": "READY_FOR_ACCEPTANCE_TESTING" if all(checks.values()) and python_supported and active_universe_populated else "BLOCKED",
         "acceptance_blockers": blockers,
         "limitations": [
             "Static checks do not prove provider reachability, data quality, browser rendering or strategy profitability.",
             "An empty active universe is not treated as a successful research run.",
+            "GitHub Actions persistence evidence is user-confirmed from a screenshot; the workflow run ID was not captured and is not independently queried by this offline audit.",
         ],
     }

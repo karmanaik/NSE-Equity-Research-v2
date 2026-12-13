@@ -59,6 +59,8 @@ def test_discovery_paginates_with_bounded_offsets():
     assert calls == [(0, 2), (2, 2)]
     assert len(frame) == 3
     assert summary["pages_requested"] == 2
+    assert summary["page_limit_reached"] is False
+    assert summary["reported_total_exceeds_raw_quote_count"] is True
 
 
 def test_discovery_rejects_excessive_page_limits():
@@ -121,3 +123,14 @@ def test_historical_coverage_keeps_missing_history_explicit(tmp_path: Path):
     report, summary = audit_historical_coverage(candidates, tmp_path)
     assert report.iloc[0]["coverage_status"] == "no_history"
     assert summary["coverage_status_counts"]["no_history"] == 1
+
+
+def test_discovery_reports_possible_pagination_truncation_at_page_cap():
+    def fake_screen(query, offset, size):
+        return {"total": 999, "quotes": [_quote(f"A{offset + i}.NS") for i in range(size)]}
+
+    _, summary = discover_yahoo_nse_candidates(
+        screen_fn=fake_screen, max_pages=2, page_size=2, pause_seconds=0
+    )
+    assert summary["page_limit_reached"] is True
+    assert summary["reported_total_exceeds_raw_quote_count"] is True

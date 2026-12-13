@@ -614,3 +614,8 @@ The dashboard is a static, read-only site. GitHub Actions runs the Python resear
 **One-time setup:** push `main` to GitHub, then open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**. Run **Actions → Deploy research dashboard to GitHub Pages → Run workflow** once. GitHub will show the published URL in the `github-pages` environment and Settings → Pages. No Cloudflare credentials or personal access token are needed.
 
 The public dashboard does not run Python, trigger Yahoo requests, or expose a data-refresh control. Actual research runs remain a separate manually dispatched GitHub Actions workflow. An empty dashboard is expected until a verified active universe and successful research run produce real reports. See [`docs/GITHUB_PAGES_DEPLOYMENT_BUILD_45.md`](docs/GITHUB_PAGES_DEPLOYMENT_BUILD_45.md) for setup and troubleshooting.
+
+
+## Build 55 — historical Yahoo candidate inventory
+
+Build 55 adds a local reconciliation ledger for repeated Yahoo India equity screener discoveries. After a discovery run, use `python scripts/reconcile_yahoo_universe.py --discovery-csv <saved-csv> --summary-json <saved-json>` to record per-run observations, first/last seen dates, new candidates, latest-run absences, duplicate/malformed symbols and metadata drift. Reusing `--run-id` is idempotent. The process is offline and does not change the active universe, verification registry, candidate file, research engines or monthly usage budget. Absence from a screener run is not delisting evidence; the historical union remains a Yahoo candidate inventory, not a complete NSE security master. See `docs/UNIVERSE_INTELLIGENCE_BUILD_55.md`.

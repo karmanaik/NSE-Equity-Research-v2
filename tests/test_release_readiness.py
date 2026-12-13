@@ -34,3 +34,18 @@ def test_release_audit_flags_python_314_as_unsupported():
 def test_release_audit_checks_package_version_consistency():
     result = audit_release_readiness(ROOT, python_version=(3, 12))
     assert result["checks"]["package_version_consistent"] is True
+
+
+def test_release_audit_recognizes_user_confirmed_persistence_workflow():
+    result = audit_release_readiness(ROOT, python_version=(3, 13))
+    assert result["completed_validations"]["github_actions_fresh_runner_persistence"] is True
+    assert result["completed_validations"]["github_actions_run_id_recorded"] is False
+    assert not any("persistence across fresh runners" in item for item in result["acceptance_blockers"])
+    assert result["acceptance_status"] == "BLOCKED"
+
+
+def test_release_audit_keeps_live_market_and_strategy_blockers():
+    result = audit_release_readiness(ROOT, python_version=(3, 13))
+    assert any("Active universe is empty" in item for item in result["acceptance_blockers"])
+    assert any("Yahoo ingestion" in item for item in result["acceptance_blockers"])
+    assert any("Historical strategy" in item for item in result["acceptance_blockers"])
