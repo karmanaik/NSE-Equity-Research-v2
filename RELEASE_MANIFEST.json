@@ -1,25 +1,48 @@
 {
-  "build": 53,
-  "package_version": "0.36.0",
+  "build": 55,
+  "package_version": "0.38.0",
   "project": "NSE-Equity-Research",
-  "change": "Hardened synthetic GitHub Actions persistence validation across fresh runners with repository/run-attempt binding, checksum-verified recovery receipts, and non-destructive recovery workspace handling.",
+  "change": "Added a persistent historical ledger for bounded Yahoo screener candidate observations with deterministic same-run replay, conflicting-run protection, and completeness-aware absence diagnostics; preserved explicit non-certification of NSE completeness and non-delisting interpretation of missing observations.",
   "validation": {
-    "build52_user_reported_ruff": "All checks passed on Python 3.13",
-    "build52_user_reported_full_suite": "271 passed on Python 3.13",
-    "build52_user_reported_offline_acceptance": "11/11 passed; zero network requests",
-    "build53_authoring_validation": "Pending user dependency-enabled validation and manual GitHub Actions workflow run",
-    "live_yahoo_acceptance": "NOT PERFORMED",
-    "github_actions_persistence_integration": "MANUAL DISPATCH REQUIRED; NOT YET RUN",
-    "acceptance_status": "LOCAL SYNTHETIC VALIDATION PENDING; REMOTE FRESH-RUNNER PERSISTENCE NOT YET ACCEPTED"
+    "build55_integrated_user_reported_validation": {
+      "full_suite": "288 passed on the user's local Python 3.13 environment.",
+      "github_actions_ci": {
+        "commit": "9c74444",
+        "python_3_11": "PASS",
+        "python_3_12": "PASS",
+        "python_3_13": "PASS",
+        "evidence_basis": "User-provided GitHub Actions screenshot showing all three CI matrix jobs green."
+      },
+      "offline_release_audit": "Static PASS; environment SUPPORTED; acceptance BLOCKED because the active universe is empty and live/provider/strategy validation remains outstanding.",
+      "ruff": "Not confirmed after the final universe_ledger.py correction; rerun before merge."
+    },
+    "live_yahoo_acceptance": "NOT_PERFORMED",
+    "nse_listing_certification": "NOT_AVAILABLE_FROM_YAHOO_ONLY_SCOPE",
+    "active_universe_activation": "NOT_PERFORMED",
+    "historical_strategy_and_point_in_time_validation": "NOT_PROVEN",
+    "github_actions_persistence_integration": {
+      "status": "USER_CONFIRMED_PASS",
+      "workflow": ".github/workflows/persistence-integration-dry-run.yml",
+      "jobs": {
+        "publish-synthetic-state": "PASS",
+        "restore-on-fresh-runner": "PASS",
+        "verify-second-fresh-runner": "PASS",
+        "cleanup-temporary-branch": "PASS"
+      },
+      "evidence_basis": "User-provided GitHub Actions screenshot showing green checks for all four jobs.",
+      "run_id": null,
+      "run_id_note": "Not visible in supplied screenshot; intentionally not inferred."
+    }
   },
   "network_requests": 0,
   "usage_budget_reserved": false,
-  "included": "Project source, scripts, tests, configuration, docs, dashboard, workflows and current data/report state",
+  "included": "Tracked project source, scripts, tests, docs, configuration, dashboard and workflows. Generated reports under data/reports/ are ignored by Git unless explicitly selected for version control.",
   "excluded": [
     ".git",
     "__pycache__",
     ".pytest_cache",
     "*.pyc",
-    "logs runtime contents"
+    "logs runtime contents",
+    "ignored generated reports under data/reports/"
   ]
 }

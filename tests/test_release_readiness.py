@@ -34,3 +34,49 @@ def test_release_audit_flags_python_314_as_unsupported():
 def test_release_audit_checks_package_version_consistency():
     result = audit_release_readiness(ROOT, python_version=(3, 12))
     assert result["checks"]["package_version_consistent"] is True
+
+
+def test_release_audit_recognizes_user_confirmed_persistence_workflow():
+    result = audit_release_readiness(ROOT, python_version=(3, 13))
+    assert result["completed_validations"]["github_actions_fresh_runner_persistence"] is True
+    assert result["completed_validations"]["github_actions_run_id_recorded"] is False
+    assert not any("persistence across fresh runners" in item for item in result["acceptance_blockers"])
+    assert result["acceptance_status"] == "BLOCKED"
+
+
+def test_release_audit_keeps_live_market_and_strategy_blockers():
+    result = audit_release_readiness(ROOT, python_version=(3, 13))
+    assert any("Active universe is empty" in item for item in result["acceptance_blockers"])
+    assert any("Yahoo ingestion" in item for item in result["acceptance_blockers"])
+    assert any("Historical strategy" in item for item in result["acceptance_blockers"])
+
+
+def test_active_universe_validation_rejects_unapproved_or_duplicate_rows(tmp_path):
+    from nse_equity_research.release.readiness import _active_universe_check
+
+    path = tmp_path / "active.csv"
+    path.write_text(
+        "symbol,yahoo_ticker,verification_status\n"
+        "ABC,ABC.NS,candidate\n"
+        "ABC,ABC.NS,approved_for_research\n",
+        encoding="utf-8",
+    )
+    schema_ok, populated, count, errors = _active_universe_check(path)
+    assert schema_ok is False
+    assert populated is True
+    assert count == 2
+    assert any("not approved_for_research" in error for error in errors)
+    assert any("duplicate symbols" in error for error in errors)
+    assert any("duplicate Yahoo tickers" in error for error in errors)
+
+
+def test_active_universe_validation_accepts_empty_schema_but_not_as_populated(tmp_path):
+    from nse_equity_research.release.readiness import _active_universe_check
+
+    path = tmp_path / "active.csv"
+    path.write_text("symbol,yahoo_ticker,verification_status\n", encoding="utf-8")
+    schema_ok, populated, count, errors = _active_universe_check(path)
+    assert schema_ok is True
+    assert populated is False
+    assert count == 0
+    assert errors == []

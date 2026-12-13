@@ -112,12 +112,23 @@ def discover_yahoo_nse_candidates(
     if not frame.empty:
         frame = frame.drop_duplicates("yahoo_ticker", keep="first")
         frame = frame.sort_values("yahoo_ticker").reset_index(drop=True)
+    page_limit_reached = bool(
+        len(page_stats) == int(max_pages)
+        and page_stats
+        and page_stats[-1]["received"] == int(page_size)
+    )
+    reported_total_exceeds_raw = (
+        total_reported > raw_count if total_reported is not None else None
+    )
     summary = {
         "provider": "Yahoo Finance via yfinance screener",
         "query_region": "IN",
         "query_quote_type": "EQUITY",
         "pages_requested": len(page_stats),
+        "max_pages_requested": int(max_pages),
         "page_size": int(page_size),
+        "page_limit_reached": page_limit_reached,
+        "reported_total_exceeds_raw_quote_count": reported_total_exceeds_raw,
         "page_results": page_stats,
         "raw_quote_count": raw_count,
         "nse_suffix_equity_candidates": len(frame),
