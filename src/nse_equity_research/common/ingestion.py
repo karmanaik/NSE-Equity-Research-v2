@@ -82,6 +82,31 @@ def normalize_yahoo_history(ticker: str, frame: pd.DataFrame) -> pd.DataFrame:
     return data.sort_values("trade_date").reset_index(drop=True)
 
 
+def validate_ohlcv_integrity(frame: pd.DataFrame) -> list[str]:
+    """Return hard integrity violations without imputing or filling missing values."""
+    if frame.empty:
+        return []
+    issues: list[str] = []
+    required = ["Open", "High", "Low", "Close", "Volume"]
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        return [f"missing_required_columns:{','.join(missing)}"]
+    numeric = frame[required].apply(pd.to_numeric, errors="coerce")
+    prices = numeric[["Open", "High", "Low", "Close"]]
+    if (prices.le(0) & prices.notna()).any().any():
+        issues.append("non_positive_price")
+    if (numeric["Volume"] < 0).any():
+        issues.append("negative_volume")
+    complete = prices.notna().all(axis=1)
+    invalid = complete & (
+        (numeric["High"] < numeric[["Open", "Low", "Close"]].max(axis=1))
+        | (numeric["Low"] > numeric[["Open", "High", "Close"]].min(axis=1))
+    )
+    if invalid.any():
+        issues.append("invalid_ohlc_relationship")
+    return issues
+
+
 def fetch_with_retry(
     ticker: str,
     fetcher: Callable[[str, date | None], pd.DataFrame],
@@ -101,9 +126,14 @@ def fetch_with_retry(
         except Exception as exc:  # network/provider exceptions are retried  # noqa: BLE001 - isolate and report unexpected provider/data failures.
             last_error = exc
         if attempt < config.max_attempts:
-            delay = min(config.max_backoff_seconds, config.backoff_seconds * (2 ** (attempt - 1)))
-            delay += random_fn() * min(1.0, delay * 0.1)
-            sleeper(delay)
+            base_delay = min(config.max_backoff_seconds, config.backoff_seconds * (2 ** (attempt - 1)))
+            retry_after = getattr(last_error, "retry_after", None)
+            try:
+                provider_delay = max(0.0, float(retry_after)) if retry_after is not None else 0.0
+            except (TypeError, ValueError):
+                provider_delay = 0.0
+            jittered = base_delay + random_fn() * min(1.0, base_delay * 0.1)
+            sleeper(min(config.max_backoff_seconds, max(jittered, provider_delay)))
     raise RuntimeError(f"{ticker}: fetch failed after {config.max_attempts} attempts: {last_error}") from last_error
 
 
@@ -265,6 +295,9 @@ def run_market_data_ingestion(
         try:
             raw, attempts = fetch_with_retry(ticker, fetcher, cfg, sleeper=sleeper, since=since)
             incoming = normalize_yahoo_history(ticker, raw)
+            integrity_issues = validate_ohlcv_integrity(incoming)
+            if integrity_issues:
+                raise ValueError(f"OHLCV integrity validation failed: {', '.join(integrity_issues)}")
             merged = merge_incremental_history(existing, incoming)
             quality_input = merged.rename(columns={"Adj Close": "Adj_Close"})
             quality = assess_price_quality(quality_input.rename(columns={
@@ -272,6 +305,10 @@ def run_market_data_ingestion(
             }))
             if not merged.empty:
                 temporary = ticker_path.with_suffix(".parquet.tmp")
+                # A stale temporary file from an interrupted prior write is never
+                # treated as authoritative; rewrite it atomically from merged history.
+                if temporary.exists():
+                    temporary.unlink()
                 merged.to_parquet(temporary, index=False)
                 temporary.replace(ticker_path)
             result = TickerIngestionResult(
@@ -279,7 +316,8 @@ def run_market_data_ingestion(
                 rows_received=len(incoming), rows_written=len(merged),
                 start_date=str(merged["trade_date"].min()) if not merged.empty else None,
                 end_date=str(merged["trade_date"].max()) if not merged.empty else None,
-                quality_grade=quality["grade"], quality_issues=quality["issues"], attempts=attempts,
+                quality_grade=quality["grade"],
+                quality_issues=[*quality["issues"], *integrity_issues], attempts=attempts,
             )
         except Exception as exc:  # noqa: BLE001 - isolate and report unexpected provider/data failures.
             result = TickerIngestionResult(ticker=ticker, status="failed", attempts=cfg.max_attempts,
@@ -311,7 +349,7 @@ def run_market_data_ingestion(
         "warning": "Coverage is limited to the supplied ticker list; Yahoo Finance does not certify a complete NSE universe.",
     }
     report_root = Path(reports_dir) if reports_dir is not None else history_root.parent / "reports"
-    report_path = report_root / f"market_ingestion_{started.strftime('%Y%m%dT%H%M%SZ')}.json"
+    report_path = report_root / f"market_ingestion_{started.strftime('%Y%m%dT%H%M%SZ')}_{run_id[:8]}.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     try:

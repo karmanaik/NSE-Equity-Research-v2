@@ -9,6 +9,7 @@ from nse_equity_research.common.ingestion import (
     merge_incremental_history,
     normalize_yahoo_history,
     run_market_data_ingestion,
+    validate_ohlcv_integrity,
 )
 
 
@@ -97,3 +98,50 @@ def test_pipeline_writes_parquet_and_report_without_duckdb(tmp_path, monkeypatch
     assert summary["rows_received"] == 1
     assert list((tmp_path / "historical" / "market").glob("*.parquet"))
     assert list((tmp_path / "historical" / "reports").glob("market_ingestion_*.json"))
+
+
+def test_backoff_jitter_never_exceeds_configured_cap():
+    calls = {"n": 0}
+    def fetcher(ticker, since):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise TimeoutError("temporary")
+        return yahoo_frame(["2026-01-01"], [100.0])
+    sleeps = []
+    fetch_with_retry("TEST.NS", fetcher,
+                     IngestionConfig(max_attempts=3, backoff_seconds=10, max_backoff_seconds=12),
+                     sleeper=sleeps.append, random_fn=lambda: 1.0)
+    assert sleeps == [11.0, 12.0]
+
+
+def test_retry_after_is_respected_but_capped():
+    calls = {"n": 0}
+    class RateLimitError(Exception):
+        retry_after = 90
+    def fetcher(ticker, since):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RateLimitError("rate limited")
+        return yahoo_frame(["2026-01-01"], [100.0])
+    sleeps = []
+    fetch_with_retry("TEST.NS", fetcher,
+                     IngestionConfig(max_attempts=2, backoff_seconds=2, max_backoff_seconds=15),
+                     sleeper=sleeps.append, random_fn=lambda: 0)
+    assert sleeps == [15.0]
+
+
+def test_ohlcv_integrity_detects_invalid_relationship_and_negative_volume():
+    frame = yahoo_frame(["2026-01-01"], [100.0])
+    frame.loc[frame.index[0], "High"] = 90.0
+    frame.loc[frame.index[0], "Volume"] = -1
+    assert validate_ohlcv_integrity(normalize_yahoo_history("TEST.NS", frame)) == [
+        "negative_volume", "invalid_ohlc_relationship"
+    ]
+
+
+def test_ohlcv_integrity_does_not_impute_missing_values():
+    frame = yahoo_frame(["2026-01-01"], [100.0])
+    frame.loc[frame.index[0], "Open"] = float("nan")
+    normalized = normalize_yahoo_history("TEST.NS", frame)
+    assert validate_ohlcv_integrity(normalized) == []
+    assert pd.isna(normalized.loc[0, "Open"])

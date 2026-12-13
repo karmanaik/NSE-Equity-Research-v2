@@ -7,7 +7,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -69,12 +68,15 @@ def create_fixture(output: str | Path) -> dict:
 
 
 def recover_and_update(snapshot: str | Path, workspace: str | Path,
-                        receipt: str | Path, run_id: str) -> dict:
+                        receipt: str | Path, run_id: str,
+                        run_attempt: str | None = None) -> dict:
     archive = Path(snapshot).resolve()
     target = Path(workspace).resolve()
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
+    if target.exists() and any(target.iterdir()):
+        raise RuntimeError(
+            f"Recovery workspace must be new or empty; refusing to overwrite existing files: {target}"
+        )
+    target.mkdir(parents=True, exist_ok=True)
     verification = restore_snapshot(archive, target)
     for relative, expected in FIXTURES.items():
         restored = target / relative
@@ -87,6 +89,7 @@ def recover_and_update(snapshot: str | Path, workspace: str | Path,
         "status": "recovered_and_verified",
         "test_only": True,
         "run_id": run_id,
+        "run_attempt": run_attempt,
         "snapshot_sha256": _sha256(archive),
         "restored_file_count": verification["file_count"],
         "restored_paths": sorted(FIXTURES),
@@ -97,7 +100,8 @@ def recover_and_update(snapshot: str | Path, workspace: str | Path,
     return payload
 
 
-def verify_receipt(snapshot: str | Path, receipt: str | Path, run_id: str) -> dict:
+def verify_receipt(snapshot: str | Path, receipt: str | Path, run_id: str,
+                   run_attempt: str | None = None) -> dict:
     archive = Path(snapshot).resolve()
     receipt_path = Path(receipt).resolve()
     if not receipt_path.is_file():
@@ -107,12 +111,20 @@ def verify_receipt(snapshot: str | Path, receipt: str | Path, run_id: str) -> di
         raise RuntimeError("Recovery receipt has an unexpected status or scope")
     if payload.get("run_id") != run_id:
         raise RuntimeError("Recovery receipt run ID does not match this workflow run")
+    if run_attempt is not None and payload.get("run_attempt") != run_attempt:
+        raise RuntimeError("Recovery receipt run attempt does not match this workflow attempt")
     if payload.get("snapshot_sha256") != _sha256(archive):
         raise RuntimeError("Snapshot checksum changed between publish and recovery")
     if sorted(payload.get("restored_paths", [])) != sorted(FIXTURES):
         raise RuntimeError("Recovery receipt does not list the complete fixture set")
-    return {"status": "fresh_runner_recovery_verified", "test_only": True,
-            "run_id": run_id, "restored_file_count": payload["restored_file_count"]}
+    if payload.get("restored_file_count") != len(FIXTURES):
+        raise RuntimeError("Recovery receipt file count does not match the synthetic fixture set")
+    return {
+        "status": "fresh_runner_recovery_verified",
+        "test_only": True,
+        "run_id": run_id,
+        "restored_file_count": payload["restored_file_count"],
+    }
 
 
 def main() -> None:
@@ -125,18 +137,22 @@ def main() -> None:
     recover.add_argument("--workspace", required=True)
     recover.add_argument("--receipt", required=True)
     recover.add_argument("--run-id", required=True)
+    recover.add_argument("--run-attempt")
     verify = sub.add_parser("verify-receipt")
     verify.add_argument("--snapshot", required=True)
     verify.add_argument("--receipt", required=True)
     verify.add_argument("--run-id", required=True)
+    verify.add_argument("--run-attempt")
     args = parser.parse_args()
 
     if args.command == "create":
         result = create_fixture(args.output)
     elif args.command == "recover":
-        result = recover_and_update(args.snapshot, args.workspace, args.receipt, args.run_id)
+        result = recover_and_update(
+            args.snapshot, args.workspace, args.receipt, args.run_id, args.run_attempt
+        )
     else:
-        result = verify_receipt(args.snapshot, args.receipt, args.run_id)
+        result = verify_receipt(args.snapshot, args.receipt, args.run_id, args.run_attempt)
     print(json.dumps(result, indent=2))
 
 

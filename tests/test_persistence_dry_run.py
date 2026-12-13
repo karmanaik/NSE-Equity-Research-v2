@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -17,12 +18,12 @@ def test_synthetic_snapshot_recovers_on_clean_workspace_and_receipt_verifies(tmp
     assert created["file_count"] == 3
 
     receipt = tmp_path / "branch" / "recovery-receipt.json"
-    recovered = recover_and_update(snapshot, tmp_path / "fresh-runner", receipt, "12345")
+    recovered = recover_and_update(snapshot, tmp_path / "fresh-runner", receipt, "12345", "2")
     assert recovered["monthly_ledger_preserved"] is True
     assert recovered["dashboard_payload_preserved"] is True
     assert len(recovered["restored_paths"]) == 3
 
-    verified = verify_receipt(snapshot, receipt, "12345")
+    verified = verify_receipt(snapshot, receipt, "12345", "2")
     assert verified["status"] == "fresh_runner_recovery_verified"
 
 
@@ -68,3 +69,45 @@ def test_github_integration_workflow_requires_confirmation_and_verified_cleanup(
     assert "marker.get('test_only') is not True" in content
     assert "git push origin --delete \"$TEST_BRANCH\"" in content
     assert "Yahoo Finance requests" in content
+
+
+def test_recovery_refuses_to_overwrite_nonempty_workspace(tmp_path: Path):
+    snapshot = tmp_path / "research-state.zip"
+    create_fixture(snapshot)
+    workspace = tmp_path / "existing-workspace"
+    workspace.mkdir()
+    sentinel = workspace / "keep-me.txt"
+    sentinel.write_text("user data", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="must be new or empty"):
+        recover_and_update(snapshot, workspace, tmp_path / "receipt.json", "12345")
+    assert sentinel.read_text(encoding="utf-8") == "user data"
+
+
+def test_receipt_rejects_wrong_workflow_attempt(tmp_path: Path):
+    snapshot = tmp_path / "research-state.zip"
+    create_fixture(snapshot)
+    receipt = tmp_path / "recovery-receipt.json"
+    recover_and_update(snapshot, tmp_path / "recovered", receipt, "12345", "2")
+    with pytest.raises(RuntimeError, match="run attempt"):
+        verify_receipt(snapshot, receipt, "12345", "3")
+
+
+def test_github_workflow_binds_cleanup_to_repository_run_and_attempt():
+    workflow = Path(__file__).parents[1] / ".github/workflows/persistence-integration-dry-run.yml"
+    content = workflow.read_text(encoding="utf-8")
+    assert '"repository":"%s"' in content
+    assert '"run_attempt":"%s"' in content
+    assert "EXPECTED_REPOSITORY" in content
+    assert "--run-attempt" in content
+
+
+def test_receipt_rejects_incomplete_file_count(tmp_path: Path):
+    snapshot = tmp_path / "research-state.zip"
+    create_fixture(snapshot)
+    receipt = tmp_path / "recovery-receipt.json"
+    recover_and_update(snapshot, tmp_path / "recovered", receipt, "12345", "1")
+    payload = json.loads(receipt.read_text(encoding="utf-8"))
+    payload["restored_file_count"] = 1
+    receipt.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="file count"):
+        verify_receipt(snapshot, receipt, "12345", "1")

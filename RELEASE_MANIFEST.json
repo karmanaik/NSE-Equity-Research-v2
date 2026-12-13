@@ -1,17 +1,16 @@
 {
-  "build": 50,
-  "package_version": "0.33.0",
+  "build": 53,
+  "package_version": "0.36.0",
   "project": "NSE-Equity-Research",
-  "change": "Expanded supported Python range to 3.11-3.13; added a three-version GitHub Actions CI matrix; updated runtime preflight, release-readiness checks, README and regression tests. Python 3.14 remains unsupported.",
+  "change": "Hardened synthetic GitHub Actions persistence validation across fresh runners with repository/run-attempt binding, checksum-verified recovery receipts, and non-destructive recovery workspace handling.",
   "validation": {
-    "build49_user_reported_ruff": "All checks passed on Python 3.13",
-    "build49_user_reported_database_tests": "4 passed on Python 3.13",
-    "build49_user_reported_full_suite": "264 passed on Python 3.13",
-    "build50_authoring_validation": "Pending full dependency-enabled test and Ruff run",
-    "ci_matrix": "Pending GitHub Actions execution on Python 3.11, 3.12 and 3.13",
+    "build52_user_reported_ruff": "All checks passed on Python 3.13",
+    "build52_user_reported_full_suite": "271 passed on Python 3.13",
+    "build52_user_reported_offline_acceptance": "11/11 passed; zero network requests",
+    "build53_authoring_validation": "Pending user dependency-enabled validation and manual GitHub Actions workflow run",
     "live_yahoo_acceptance": "NOT PERFORMED",
-    "public_deployment": "NOT PERFORMED",
-    "acceptance_status": "BLOCKED pending CI matrix, active universe verification, live provider acceptance, persistence integration and strategy validation"
+    "github_actions_persistence_integration": "MANUAL DISPATCH REQUIRED; NOT YET RUN",
+    "acceptance_status": "LOCAL SYNTHETIC VALIDATION PENDING; REMOTE FRESH-RUNNER PERSISTENCE NOT YET ACCEPTED"
   },
   "network_requests": 0,
   "usage_budget_reserved": false,

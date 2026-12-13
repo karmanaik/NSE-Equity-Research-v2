@@ -59,7 +59,7 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           mkdir -p dry-run
           cp "$RUNNER_TEMP/dry-run-state/research-state.zip" dry-run/research-state.zip
-          printf '{"purpose":"synthetic persistence integration test","run_id":"%s","test_only":true}\n' "$GITHUB_RUN_ID" > dry-run/branch-marker.json
+          printf '{"purpose":"synthetic persistence integration test","repository":"%s","run_id":"%s","run_attempt":"%s","test_only":true}\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > dry-run/branch-marker.json
           git add dry-run
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Create isolated persistence dry run ${GITHUB_RUN_ID}"
           git push origin "HEAD:refs/heads/$BRANCH"
@@ -91,9 +91,15 @@ jobs:
           set -euo pipefail
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
           marker = json.loads(Path('persisted/dry-run/branch-marker.json').read_text())
-          if marker.get('test_only') is not True or marker.get('run_id') != __import__('os').environ['GITHUB_RUN_ID']:
+          if (
+              marker.get('test_only') is not True
+              or marker.get('repository') != os.environ['GITHUB_REPOSITORY']
+              or marker.get('run_id') != os.environ['GITHUB_RUN_ID']
+              or marker.get('run_attempt') != os.environ['GITHUB_RUN_ATTEMPT']
+          ):
               raise SystemExit('Remote test branch marker is invalid')
           snapshot = Path('persisted/dry-run/research-state.zip')
           if not snapshot.is_file() or snapshot.stat().st_size > 5 * 1024 * 1024:
@@ -106,7 +112,8 @@ jobs:
             --snapshot persisted/dry-run/research-state.zip \
             --workspace "$RUNNER_TEMP/recovered-state" \
             --receipt persisted/dry-run/recovery-receipt.json \
-            --run-id "$GITHUB_RUN_ID"
+            --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT"
 
       - name: Publish recovery receipt to the temporary branch
         env:
@@ -143,7 +150,8 @@ jobs:
           PYTHONPATH=src python scripts/persistence_dry_run.py verify-receipt \
             --snapshot persisted/dry-run/research-state.zip \
             --receipt persisted/dry-run/recovery-receipt.json \
-            --run-id "$GITHUB_RUN_ID"
+            --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT"
 
   cleanup-temporary-branch:
     if: always()
@@ -159,6 +167,7 @@ jobs:
       - name: Delete only this run's verified temporary test branch
         env:
           TEST_BRANCH: persistence-dry-run-${{ github.run_id }}-${{ github.run_attempt }}
+          EXPECTED_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           case "$TEST_BRANCH" in
@@ -168,7 +177,7 @@ jobs:
           if git ls-remote --exit-code --heads origin "$TEST_BRANCH" >/dev/null 2>&1; then
             git fetch --no-tags origin "$TEST_BRANCH"
             MARKER="$(git show FETCH_HEAD:dry-run/branch-marker.json)"
-            printf '%s' "$MARKER" | python -c 'import json,sys,os; d=json.load(sys.stdin); assert d.get("test_only") is True; assert d.get("run_id") == os.environ["GITHUB_RUN_ID"]'
+            printf '%s' "$MARKER" | python -c 'import json,sys,os; d=json.load(sys.stdin); assert d.get("test_only") is True; assert d.get("repository") == os.environ["EXPECTED_REPOSITORY"]; assert d.get("run_id") == os.environ["GITHUB_RUN_ID"]; assert d.get("run_attempt") == os.environ["GITHUB_RUN_ATTEMPT"]'
             git push origin --delete "$TEST_BRANCH"
             echo "Deleted verified temporary branch: $TEST_BRANCH"
           else
