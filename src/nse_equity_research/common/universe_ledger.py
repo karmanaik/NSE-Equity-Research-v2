@@ -83,8 +83,15 @@ def reconcile_discovery_run(
             raise ValueError(f"run_id {effective_run_id!r} already exists with different input or summary")
         if not report_path.exists():
             raise RuntimeError(f"Run state exists but report is missing: {report_path}")
-        replay_registry = pd.read_csv(registry_path).fillna("") if registry_path.exists() else pd.DataFrame(columns=REGISTRY_COLUMNS)
-        if not replay_registry.empty:
+        replay_registry = (
+    pd.read_csv(registry_path).fillna("")
+    if registry_path.exists()
+    else pd.DataFrame(columns=REGISTRY_COLUMNS)
+)
+if "company_name" in replay_registry.columns:
+    replay_registry["company_name"] = replay_registry["company_name"].astype(
+        pd.StringDtype(na_value=pd.NA)
+    )        if not replay_registry.empty:
             replay_registry["company_name"] = replay_registry["company_name"].astype("string")
         return replay_registry, json.loads(report_path.read_text(encoding="utf-8"))
     if observations["run_id"].eq(effective_run_id).any():
@@ -145,6 +152,9 @@ def reconcile_discovery_run(
             "candidate_status": "observed_latest_run" if ticker in current_tickers else "not_observed_latest_run",
         })
     registry = pd.DataFrame(records, columns=REGISTRY_COLUMNS)
+registry["company_name"] = registry["company_name"].astype(
+    pd.StringDtype(na_value=pd.NA)
+)
     observations.to_csv(observations_path, index=False)
     registry.to_csv(registry_path, index=False)
 
