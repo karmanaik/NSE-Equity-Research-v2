@@ -143,6 +143,35 @@ def run_long_only_backtest(
     trades: list[dict] = []
     position = None
 
+    def close_position(i: int, date: Any, exit_price: float, exit_reason: str) -> None:
+        nonlocal equity, position
+        exit_notional = position["quantity"] * exit_price
+        exit_cost = (india_cost_model.calculate(exit_notional, "SELL")
+                     if india_cost_model is not None else {"total_cost_inr": exit_notional * fee})
+        exit_fee = float(exit_cost["total_cost_inr"])
+        gross_pnl = position["quantity"] * (exit_price - position["entry_price"])
+        net_pnl = gross_pnl + position["dividend_cash"] - position["entry_fee"] - exit_fee
+        equity += gross_pnl - position["entry_fee"] - exit_fee
+        trades.append({
+            "signal_date": str(position["signal_date"]),
+            "entry_date": str(position["entry_date"]), "exit_date": str(date),
+            "entry_price": round(position["entry_price"], 4), "exit_price": round(exit_price, 4),
+            "stop_price": round(position["stop"], 4), "target_price": round(position["target"], 4),
+            "quantity": position["quantity"], "exit_reason": exit_reason,
+            "holding_bars": i - position["entry_index"] + 1,
+            "gross_pnl_inr": round(gross_pnl, 2),
+            "fees_inr": round(position["entry_fee"] + exit_fee, 2),
+            "dividend_income_inr": round(position["dividend_cash"], 2),
+            "entry_cost_breakdown": position["entry_cost_breakdown"],
+            "exit_cost_breakdown": exit_cost,
+            "net_pnl_inr": round(net_pnl, 2),
+            "net_return_pct": round(net_pnl / position["entry_notional"] * 100, 4),
+            "initial_risk_inr": round(position["initial_risk_inr"], 2),
+            "net_r_multiple": round(net_pnl / position["initial_risk_inr"], 4) if position["initial_risk_inr"] > 0 else None,
+            "equity_after_trade": round(equity, 2),
+        })
+        position = None
+
     for i, (date, bar) in enumerate(frame.iterrows()):
         exited_today = False
         open_px, high, low, close = (float(bar[k]) if _finite(bar[k]) else float("nan") for k in ("Open", "High", "Low", "Close"))
@@ -186,32 +215,7 @@ def run_long_only_backtest(
             ):
                 exit_price, exit_reason = close * (1 - slip), "time_exit"
             if exit_price is not None:
-                exit_notional = position["quantity"] * exit_price
-                exit_cost = (india_cost_model.calculate(exit_notional, "SELL")
-                             if india_cost_model is not None else {"total_cost_inr": exit_notional * fee})
-                exit_fee = float(exit_cost["total_cost_inr"])
-                gross_pnl = position["quantity"] * (exit_price - position["entry_price"])
-                net_pnl = gross_pnl + position["dividend_cash"] - position["entry_fee"] - exit_fee
-                equity += gross_pnl - position["entry_fee"] - exit_fee
-                trades.append({
-                    "signal_date": str(position["signal_date"]),
-                    "entry_date": str(position["entry_date"]), "exit_date": str(date),
-                    "entry_price": round(position["entry_price"], 4), "exit_price": round(exit_price, 4),
-                    "stop_price": round(position["stop"], 4), "target_price": round(position["target"], 4),
-                    "quantity": position["quantity"], "exit_reason": exit_reason,
-                    "holding_bars": i - position["entry_index"] + 1,
-                    "gross_pnl_inr": round(gross_pnl, 2),
-                    "fees_inr": round(position["entry_fee"] + exit_fee, 2),
-                    "dividend_income_inr": round(position["dividend_cash"], 2),
-                    "entry_cost_breakdown": position["entry_cost_breakdown"],
-                    "exit_cost_breakdown": exit_cost,
-                    "net_pnl_inr": round(net_pnl, 2),
-                    "net_return_pct": round(net_pnl / position["entry_notional"] * 100, 4),
-                    "initial_risk_inr": round(position["initial_risk_inr"], 2),
-                    "net_r_multiple": round(net_pnl / position["initial_risk_inr"], 4) if position["initial_risk_inr"] > 0 else None,
-                    "equity_after_trade": round(equity, 2),
-                })
-                position = None
+                close_position(i, date, exit_price, exit_reason)
                 exited_today = True
 
         # A signal generated at today's close may only enter on a later bar.
@@ -257,6 +261,12 @@ def run_long_only_backtest(
                         "entry_fee": entry_fee, "entry_cost_breakdown": entry_cost,
                         "dividend_cash": 0.0, "initial_risk_inr": risk_per_share * quantity,
                     }
+                    # The entry session can itself reach the stop or target.
+                    # Stop first, as for any other daily bar.
+                    if _finite(low) and low <= position["stop"]:
+                        close_position(i, date, position["stop"] * (1 - slip), "stop")
+                    elif _finite(high) and high >= position["target"]:
+                        close_position(i, date, position["target"] * (1 - slip), "target")
         marked_equity = equity
         if position is not None and _finite(close):
             marked_equity += position["quantity"] * (close - position["entry_price"]) - position["entry_fee"]
