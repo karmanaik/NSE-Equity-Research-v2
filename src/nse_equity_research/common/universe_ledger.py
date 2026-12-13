@@ -14,17 +14,68 @@ from pathlib import Path
 import pandas as pd
 
 OBSERVATION_COLUMNS = [
-    "run_id", "observed_at_utc", "run_complete", "symbol", "company_name",
-    "yahoo_ticker", "yahoo_exchange", "quote_type", "currency", "sector",
-    "industry", "market_cap", "candidate_source",
+    "run_id",
+    "observed_at_utc",
+    "run_complete",
+    "symbol",
+    "company_name",
+    "yahoo_ticker",
+    "yahoo_exchange",
+    "quote_type",
+    "currency",
+    "sector",
+    "industry",
+    "market_cap",
+    "candidate_source",
 ]
 
 REGISTRY_COLUMNS = [
-    "symbol", "company_name", "yahoo_ticker", "first_seen_utc", "last_seen_utc",
-    "runs_seen", "consecutive_runs_absent", "observed_in_latest_run",
-    "yahoo_exchange", "quote_type", "currency", "sector", "industry", "market_cap",
-    "metadata_change_flag", "candidate_status",
+    "symbol",
+    "company_name",
+    "yahoo_ticker",
+    "first_seen_utc",
+    "last_seen_utc",
+    "runs_seen",
+    "consecutive_runs_absent",
+    "observed_in_latest_run",
+    "yahoo_exchange",
+    "quote_type",
+    "currency",
+    "sector",
+    "industry",
+    "market_cap",
+    "metadata_change_flag",
+    "candidate_status",
 ]
+
+REGISTRY_STRING_COLUMNS = [
+    "symbol",
+    "company_name",
+    "yahoo_ticker",
+    "first_seen_utc",
+    "last_seen_utc",
+    "yahoo_exchange",
+    "quote_type",
+    "currency",
+    "sector",
+    "industry",
+    "market_cap",
+    "candidate_status",
+]
+
+
+def _normalise_registry_dtypes(registry: pd.DataFrame) -> pd.DataFrame:
+    """Apply consistent registry dtypes to original and replayed data."""
+    registry = registry.copy()
+
+    # Match the string dtype inferred by the original registry construction.
+    string_dtype = pd.StringDtype(na_value=float("nan"))
+
+    for column in REGISTRY_STRING_COLUMNS:
+        if column in registry.columns:
+            registry[column] = registry[column].astype(string_dtype)
+
+    return registry
 
 
 def _read_csv(path: Path, columns: list[str]) -> pd.DataFrame:
@@ -87,6 +138,7 @@ def reconcile_discovery_run(
         raise ValueError("observed_at must be timezone-aware")
 
     timestamp = timestamp_value.astimezone(UTC).isoformat()
+
     effective_run_id = str(
         run_id or timestamp.replace(":", "").replace("-", "")
     )
@@ -99,7 +151,10 @@ def reconcile_discovery_run(
     report_path = out_dir / f"reconciliation_{effective_run_id}.json"
     state_path = out_dir / f"run_{effective_run_id}.json"
 
-    observations = _read_csv(observations_path, OBSERVATION_COLUMNS)
+    observations = _read_csv(
+        observations_path,
+        OBSERVATION_COLUMNS,
+    )
 
     # Idempotent replay: validate the original input fingerprint and return
     # the existing registry and report without rewriting historical files.
@@ -122,12 +177,7 @@ def reconcile_discovery_run(
         else:
             replay_registry = pd.DataFrame(columns=REGISTRY_COLUMNS)
 
-        # Match the original registry's Pandas string dtype, including
-        # its missing-value representation.
-        if "company_name" in replay_registry.columns:
-            replay_registry["company_name"] = replay_registry[
-                "company_name"
-            ].astype(pd.StringDtype(na_value=float("nan")))
+        replay_registry = _normalise_registry_dtypes(replay_registry)
 
         return (
             replay_registry,
@@ -154,6 +204,7 @@ def reconcile_discovery_run(
     page_limit_reached = bool(
         supplied_summary.get("page_limit_reached", False)
     )
+
     incoming["run_complete"] = not page_limit_reached
 
     if not incoming["candidate_source"].astype(str).str.strip().any():
@@ -253,7 +304,6 @@ def reconcile_discovery_run(
                 if run["run_id"] in seen_runs:
                     break
 
-                # Incomplete runs must not increase absence streaks.
                 if str(run["run_complete"]).casefold() in {"true", "1"}:
                     absent_streak += 1
 
@@ -295,6 +345,9 @@ def reconcile_discovery_run(
         records,
         columns=REGISTRY_COLUMNS,
     )
+
+    # Apply exactly the same textual dtypes used when replaying the CSV.
+    registry = _normalise_registry_dtypes(registry)
 
     observations.to_csv(observations_path, index=False)
     registry.to_csv(registry_path, index=False)
