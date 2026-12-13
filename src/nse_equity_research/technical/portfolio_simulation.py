@@ -131,15 +131,44 @@ def run_shared_capital_backtest(
         frame = prepared[ticker]["prices"]
         return frame.loc[date] if date in frame.index else None
 
-    def mark_equity(date: pd.Timestamp) -> tuple[float, float, dict[str, float]]:
+    def mark_equity(
+        date: pd.Timestamp, field: str = "Close"
+    ) -> tuple[float, float, dict[str, float]]:
         values: dict[str, float] = {}
         for ticker, pos in positions.items():
             bar = bar_for(ticker, date)
-            mark = float(bar["Close"]) if bar is not None and _finite(bar["Close"]) else pos["last_mark"]
+            mark = float(bar[field]) if bar is not None and _finite(bar[field]) else pos["last_mark"]
             values[ticker] = pos["quantity"] * mark
         return cash + sum(values.values()), sum(values.values()), values
 
+    def close_position(ticker: str, date: pd.Timestamp, day_index: int,
+                       exit_px: float, reason: str) -> None:
+        nonlocal cash
+        pos = positions[ticker]
+        notional = pos["quantity"] * exit_px
+        sell_cost = india_cost_model.calculate(notional, "SELL") if india_cost_model else {"total_cost_inr": 0.0}
+        sell_fee = float(sell_cost["total_cost_inr"])
+        proceeds = notional - sell_fee
+        cash += proceeds
+        gross_pnl = pos["quantity"] * (exit_px - pos["entry_price"])
+        net_pnl = gross_pnl + pos["dividend_cash"] - pos["entry_fee"] - sell_fee
+        trades.append({"ticker": ticker, "sector": pos["sector"],
+            "signal_date": pos["signal_date"], "entry_date": pos["entry_date"],
+            "exit_date": str(date.date()), "quantity": pos["quantity"],
+            "entry_price": round(pos["entry_price"], 4), "exit_price": round(exit_px, 4),
+            "stop_price": round(pos["stop"], 4), "target_price": round(pos["target"], 4),
+            "exit_reason": reason, "holding_bars": day_index - pos["entry_day_index"] + 1,
+            "gross_pnl_inr": round(gross_pnl, 2), "dividend_income_inr": round(pos["dividend_cash"], 2),
+            "entry_fee_inr": round(pos["entry_fee"], 2), "exit_fee_inr": round(sell_fee, 2),
+            "net_pnl_inr": round(net_pnl, 2),
+            "net_return_on_entry_cost_pct": round(net_pnl / (pos["entry_notional"] + pos["entry_fee"]) * 100, 4),
+            "initial_risk_inr": round(pos["initial_risk_inr"], 2),
+            "net_r_multiple": round(net_pnl / pos["initial_risk_inr"], 4) if pos["initial_risk_inr"] else None})
+        del positions[ticker]
+
     for day_index, date in enumerate(dates):
+        exited_today: set[str] = set()
+        entered_today: list[str] = []
         # Dividend entitlement: holding must exist before the ex-date session.
         for ticker, pos in list(positions.items()):
             for action in prepared[ticker]["actions"].get(str(date.date()), []):
@@ -170,28 +199,10 @@ def run_shared_capital_backtest(
             elif day_index - pos["entry_day_index"] + 1 >= max_holding_bars and _finite(c):
                 exit_px, reason = c * (1 - slip), "time"
             if exit_px is not None:
-                notional = pos["quantity"] * exit_px
-                sell_cost = india_cost_model.calculate(notional, "SELL") if india_cost_model else {"total_cost_inr": 0.0}
-                sell_fee = float(sell_cost["total_cost_inr"])
-                proceeds = notional - sell_fee
-                cash += proceeds
-                gross_pnl = pos["quantity"] * (exit_px - pos["entry_price"])
-                net_pnl = gross_pnl + pos["dividend_cash"] - pos["entry_fee"] - sell_fee
-                trades.append({"ticker": ticker, "sector": pos["sector"],
-                    "signal_date": pos["signal_date"], "entry_date": pos["entry_date"],
-                    "exit_date": str(date.date()), "quantity": pos["quantity"],
-                    "entry_price": round(pos["entry_price"], 4), "exit_price": round(exit_px, 4),
-                    "stop_price": round(pos["stop"], 4), "target_price": round(pos["target"], 4),
-                    "exit_reason": reason, "holding_bars": day_index - pos["entry_day_index"] + 1,
-                    "gross_pnl_inr": round(gross_pnl, 2), "dividend_income_inr": round(pos["dividend_cash"], 2),
-                    "entry_fee_inr": round(pos["entry_fee"], 2), "exit_fee_inr": round(sell_fee, 2),
-                    "net_pnl_inr": round(net_pnl, 2),
-                    "net_return_on_entry_cost_pct": round(net_pnl / (pos["entry_notional"] + pos["entry_fee"]) * 100, 4),
-                    "initial_risk_inr": round(pos["initial_risk_inr"], 2),
-                    "net_r_multiple": round(net_pnl / pos["initial_risk_inr"], 4) if pos["initial_risk_inr"] else None})
-                del positions[ticker]
+                close_position(ticker, date, day_index, exit_px, reason)
+                exited_today.add(ticker)
 
-        equity, gross_exposure, market_values = mark_equity(date)
+        equity, gross_exposure, market_values = mark_equity(date, "Open")
         peak_equity = max(peak_equity, equity)
         drawdown_pct = (equity / peak_equity - 1) * 100 if peak_equity else 0.0
         if max_drawdown_halt_pct is not None and drawdown_pct <= -max_drawdown_halt_pct:
@@ -201,7 +212,7 @@ def run_shared_capital_backtest(
         # Candidates are sorted by descending optional signal_strength, then ticker.
         candidates = []
         for ticker, item in prepared.items():
-            if ticker in positions or date not in item["prices"].index:
+            if ticker in positions or ticker in exited_today or date not in item["prices"].index:
                 continue
             loc = item["prices"].index.get_loc(date)
             if loc == 0:
@@ -238,7 +249,7 @@ def run_shared_capital_backtest(
             if not _finite(risk_per_share) or risk_per_share <= 0 or entry <= 0:
                 skipped["invalid_setup"] += 1
                 continue
-            equity, _, market_values = mark_equity(date)
+            equity, _, market_values = mark_equity(date, "Open")
             sector = item["sector"]
             sector_exposure = sum(value for held, value in market_values.items()
                                   if positions[held]["sector"] == sector)
@@ -281,10 +292,23 @@ def run_shared_capital_backtest(
                 "entry_day_index": day_index, "stop": stop, "target": entry + target_r_multiple * risk_per_share,
                 "initial_risk_inr": qty * risk_per_share, "sector": sector, "dividend_cash": 0.0,
                 "last_mark": entry}
+            entered_today.append(ticker)
+
+        # Entry-session stop/target checks run after all open entries, so intraday
+        # proceeds cannot fund an order placed at that same open.
+        for ticker in entered_today:
+            bar, pos = bar_for(ticker, date), positions[ticker]
+            if _finite(bar["Low"]) and float(bar["Low"]) <= pos["stop"]:
+                close_position(ticker, date, day_index, pos["stop"] * (1 - slip), "stop")
+            elif _finite(bar["High"]) and float(bar["High"]) >= pos["target"]:
+                close_position(ticker, date, day_index, pos["target"] * (1 - slip), "target")
 
         equity, gross_exposure, market_values = mark_equity(date)
         peak_equity = max(peak_equity, equity)
         drawdown_pct = (equity / peak_equity - 1) * 100 if peak_equity else 0.0
+        if max_drawdown_halt_pct is not None and drawdown_pct <= -max_drawdown_halt_pct:
+            halt_entries = True
+            halt_date = halt_date or str(date.date())
         for ticker, value in market_values.items():
             positions[ticker]["last_mark"] = value / positions[ticker]["quantity"]
         sector_values: dict[str, float] = defaultdict(float)

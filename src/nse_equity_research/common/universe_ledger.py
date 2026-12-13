@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -143,6 +144,10 @@ def reconcile_discovery_run(
         run_id or timestamp.replace(":", "").replace("-", "")
     )
 
+    # The ID becomes part of two file names, so validate before writing anything.
+    if not re.fullmatch(r"[A-Za-z0-9._+-]+", effective_run_id):
+        raise ValueError(f"run_id {effective_run_id!r} contains unsupported characters")
+
     out_dir = Path(ledger_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -189,6 +194,16 @@ def reconcile_discovery_run(
             f"run_id {effective_run_id!r} already exists "
             "without replay metadata; refusing overwrite"
         )
+
+    if not observations.empty:
+        latest_recorded = pd.to_datetime(
+            observations["observed_at_utc"], format="ISO8601", utc=True
+        ).max()
+        if pd.Timestamp(timestamp) < latest_recorded:
+            raise ValueError(
+                "observed_at is older than the latest recorded run; "
+                "reconcile runs in chronological order"
+            )
 
     for column in OBSERVATION_COLUMNS:
         if column not in incoming:

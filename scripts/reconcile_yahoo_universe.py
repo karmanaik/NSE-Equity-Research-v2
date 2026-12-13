@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+from datetime import datetime
 from pathlib import Path
 
 from nse_equity_research.common.config import resolve_project_path
@@ -54,24 +56,35 @@ def main() -> None:
             parser.error("Summary run_id does not match --run-id")
 
         summary_source = (
-            summary.get("discovery_csv") or summary.get("source_file")
+            summary.get("candidate_csv")
+            or summary.get("discovery_csv")
+            or summary.get("source_file")
         )
         if (
             summary_source
             and Path(str(summary_source)).name != discovery_path.name
         ):
             parser.error(
-                "Summary discovery_csv/source_file does not match "
+                "Summary candidate_csv/discovery_csv/source_file does not match "
                 "--discovery-csv"
             )
 
-    # Prefer an explicitly supplied run ID; otherwise reuse the summary ID.
+    # A default run ID must be stable, so that rerunning a saved file is a replay.
+    discovered = summary.get("discovery_timestamp_utc")
+    observed_at = datetime.fromisoformat(discovered) if discovered else None
     effective_run_id = args.run_id or summary.get("run_id")
+    if not effective_run_id:
+        if observed_at:
+            effective_run_id = discovered.replace(":", "").replace("-", "")
+        else:
+            digest = hashlib.sha256(discovery_path.read_bytes()).hexdigest()
+            effective_run_id = f"file-{digest[:16]}"
 
     _registry, report = reconcile_discovery_run(
         discovery_path,
         ledger_dir,
         run_id=effective_run_id,
+        observed_at=observed_at,
         summary=summary,
     )
     print(json.dumps(report, indent=2))

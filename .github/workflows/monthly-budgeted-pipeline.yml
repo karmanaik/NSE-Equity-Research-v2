@@ -42,6 +42,14 @@ jobs:
         shell: bash
         run: |
           if [ ! -d persisted/.git ]; then
+            # Only start fresh when the data branch is confirmed absent (exit 2);
+            # otherwise the later force-push would overwrite saved state.
+            rc=0
+            git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
+            if [ "$rc" -ne 2 ]; then
+              echo "Could not restore the data branch; stopping to protect it."
+              exit 1
+            fi
             mkdir -p persisted
             cd persisted
             git init

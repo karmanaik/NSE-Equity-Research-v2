@@ -14,7 +14,7 @@ def _f(row: pd.Series, key: str) -> float:
 def detect_strategies(frame: pd.DataFrame, benchmark_return_63d: float | None = None) -> dict:
     if frame.empty: raise ValueError("Cannot evaluate strategies on empty data")
     r = frame.iloc[-1]
-    x = {k: _f(r, k) for k in ["Close","High","Low","sma_20","sma_50","sma_200","rsi_14","adx_14","relative_volume_20","prior_20d_high","prior_55d_high","prior_20d_low","atr_14","return_21d_pct","return_63d_pct","return_126d_pct","bb_width_pct","bb_width_percentile_126"]}
+    x = {k: _f(r, k) for k in ["Close","Open","High","Low","sma_20","sma_50","sma_200","rsi_14","adx_14","relative_volume_20","prior_20d_high","prior_55d_high","prior_20d_low","atr_14","return_21d_pct","return_63d_pct","return_126d_pct","bb_width_pct","bb_width_percentile_126"]}
     def ok(*keys): return all(math.isfinite(x[k]) for k in keys)
     flags = {}
     flags["momentum_breakout"] = bool(ok("Close","prior_20d_high","sma_50","sma_200","rsi_14","adx_14","relative_volume_20") and x["Close"] > x["prior_20d_high"] and x["Close"] > x["sma_50"] > x["sma_200"] and 55 <= x["rsi_14"] <= 75 and x["adx_14"] > 20 and x["relative_volume_20"] >= 1.5)
@@ -25,7 +25,7 @@ def detect_strategies(frame: pd.DataFrame, benchmark_return_63d: float | None = 
     flags["relative_strength_leader"] = bool(benchmark_return_63d is not None and ok("Close","sma_50","sma_200","return_63d_pct","return_126d_pct") and x["Close"] > x["sma_50"] > x["sma_200"] and x["return_63d_pct"] > benchmark_return_63d and x["return_126d_pct"] > 0)
     # Conservative reversal proxy: prior oversold condition followed by RSI recovery and positive candle.
     prior_rsi = _f(frame.iloc[-2], "rsi_14") if len(frame) > 1 else float("nan")
-    flags["reversal_watch"] = bool(ok("Close","Low","prior_20d_low","rsi_14") and math.isfinite(prior_rsi) and prior_rsi < 35 and x["rsi_14"] > prior_rsi and x["Close"] > x["Low"] and x["Close"] >= x["prior_20d_low"])
+    flags["reversal_watch"] = bool(ok("Close","Open","prior_20d_low","rsi_14") and math.isfinite(prior_rsi) and prior_rsi < 35 and x["rsi_14"] > prior_rsi and x["Close"] > x["Open"] and x["Close"] >= x["prior_20d_low"])
     return flags
 
 
