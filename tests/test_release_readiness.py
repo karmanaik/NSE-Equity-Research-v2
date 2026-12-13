@@ -49,3 +49,34 @@ def test_release_audit_keeps_live_market_and_strategy_blockers():
     assert any("Active universe is empty" in item for item in result["acceptance_blockers"])
     assert any("Yahoo ingestion" in item for item in result["acceptance_blockers"])
     assert any("Historical strategy" in item for item in result["acceptance_blockers"])
+
+
+def test_active_universe_validation_rejects_unapproved_or_duplicate_rows(tmp_path):
+    from nse_equity_research.release.readiness import _active_universe_check
+
+    path = tmp_path / "active.csv"
+    path.write_text(
+        "symbol,yahoo_ticker,verification_status\n"
+        "ABC,ABC.NS,candidate\n"
+        "ABC,ABC.NS,approved_for_research\n",
+        encoding="utf-8",
+    )
+    schema_ok, populated, count, errors = _active_universe_check(path)
+    assert schema_ok is False
+    assert populated is True
+    assert count == 2
+    assert any("not approved_for_research" in error for error in errors)
+    assert any("duplicate symbols" in error for error in errors)
+    assert any("duplicate Yahoo tickers" in error for error in errors)
+
+
+def test_active_universe_validation_accepts_empty_schema_but_not_as_populated(tmp_path):
+    from nse_equity_research.release.readiness import _active_universe_check
+
+    path = tmp_path / "active.csv"
+    path.write_text("symbol,yahoo_ticker,verification_status\n", encoding="utf-8")
+    schema_ok, populated, count, errors = _active_universe_check(path)
+    assert schema_ok is True
+    assert populated is False
+    assert count == 0
+    assert errors == []

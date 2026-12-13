@@ -70,3 +70,51 @@ def test_reconcile_records_screener_truncation_diagnostics(tmp_path):
     )
     assert report["page_limit_reached"] is True
     assert report["reported_total_exceeds_raw_quote_count"] is True
+
+
+def test_same_run_replay_returns_identical_report_and_does_not_rewrite_history(tmp_path):
+    source = tmp_path / "discovery.csv"
+    _write(source, [{"symbol": "AAA", "yahoo_ticker": "AAA.NS"}])
+    ledger = tmp_path / "ledger"
+    first_registry, first_report = reconcile_discovery_run(source, ledger, run_id="stable")
+    observations_path = ledger / "candidate_observations.csv"
+    before = observations_path.read_bytes()
+    replay_registry, replay_report = reconcile_discovery_run(source, ledger, run_id="stable")
+    assert replay_report == first_report
+    pd.testing.assert_frame_equal(first_registry, replay_registry)
+    assert observations_path.read_bytes() == before
+
+
+def test_same_run_id_rejects_different_input(tmp_path):
+    first = tmp_path / "first.csv"
+    second = tmp_path / "second.csv"
+    _write(first, [{"symbol": "AAA", "yahoo_ticker": "AAA.NS"}])
+    _write(second, [{"symbol": "BBB", "yahoo_ticker": "BBB.NS"}])
+    ledger = tmp_path / "ledger"
+    reconcile_discovery_run(first, ledger, run_id="collision")
+    import pytest
+    with pytest.raises(ValueError, match="different input or summary"):
+        reconcile_discovery_run(second, ledger, run_id="collision")
+
+
+def test_incomplete_run_does_not_increase_absence_streak(tmp_path):
+    first = tmp_path / "first.csv"
+    incomplete = tmp_path / "incomplete.csv"
+    third = tmp_path / "third.csv"
+    _write(first, [{"symbol": "AAA", "yahoo_ticker": "AAA.NS"}])
+    _write(incomplete, [{"symbol": "BBB", "yahoo_ticker": "BBB.NS"}])
+    _write(third, [{"symbol": "CCC", "yahoo_ticker": "CCC.NS"}])
+    ledger = tmp_path / "ledger"
+    reconcile_discovery_run(first, ledger, run_id="complete-1")
+    reconcile_discovery_run(incomplete, ledger, run_id="limited", summary={"page_limit_reached": True})
+    registry, _ = reconcile_discovery_run(third, ledger, run_id="complete-2")
+    by_ticker = registry.set_index("yahoo_ticker")
+    assert int(by_ticker.loc["AAA.NS", "consecutive_runs_absent"]) == 1
+
+
+def test_naive_observed_at_is_rejected(tmp_path):
+    import pytest
+    source = tmp_path / "discovery.csv"
+    _write(source, [{"symbol": "AAA", "yahoo_ticker": "AAA.NS"}])
+    with pytest.raises(ValueError, match="timezone-aware"):
+        reconcile_discovery_run(source, tmp_path / "ledger", run_id="naive", observed_at=datetime(2026, 12, 1))

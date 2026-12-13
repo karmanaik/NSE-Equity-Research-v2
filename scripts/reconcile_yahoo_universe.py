@@ -7,8 +7,6 @@ from pathlib import Path
 from nse_equity_research.common.config import resolve_project_path
 from nse_equity_research.common.universe_ledger import reconcile_discovery_run
 
-ROOT = Path(__file__).resolve().parents[1]
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -16,7 +14,7 @@ def main() -> None:
     )
     parser.add_argument("--discovery-csv", required=True, help="Saved Yahoo discovery CSV")
     parser.add_argument("--summary-json", help="Optional matching discovery summary JSON")
-    parser.add_argument("--run-id", help="Stable run ID; reusing it replaces that run idempotently")
+    parser.add_argument("--run-id", help="Stable run ID; an existing ID can only replay identical input")
     parser.add_argument("--ledger-dir", default="data/persistence/yahoo_candidate_ledger")
     args = parser.parse_args()
 
@@ -24,7 +22,17 @@ def main() -> None:
     ledger_dir = resolve_project_path(args.ledger_dir)
     summary = {}
     if args.summary_json:
-        summary = json.loads(resolve_project_path(args.summary_json).read_text(encoding="utf-8"))
+        summary_path = resolve_project_path(args.summary_json)
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        if not isinstance(summary, dict):
+            parser.error("--summary-json must contain a JSON object")
+        summary_run_id = summary.get("run_id")
+        if args.run_id and summary_run_id and str(summary_run_id) != args.run_id:
+            parser.error("Summary run_id does not match --run-id")
+        summary_source = summary.get("discovery_csv") or summary.get("source_file")
+        if summary_source and Path(str(summary_source)).name != discovery_path.name:
+            parser.error("Summary discovery_csv/source_file does not match --discovery-csv")
+
     _registry, report = reconcile_discovery_run(
         discovery_path, ledger_dir, run_id=args.run_id, summary=summary
     )

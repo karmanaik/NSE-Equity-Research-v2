@@ -2,7 +2,7 @@
   "build": 55,
   "package_version": "0.38.0",
   "project": "NSE-Equity-Research",
-  "change": "Added a persistent, idempotent historical ledger for Yahoo screener candidate observations and run-to-run reconciliation; preserved explicit non-certification of NSE completeness and non-delisting interpretation of missing observations.",
+  "change": "Added a persistent historical ledger for bounded Yahoo screener candidate observations with deterministic same-run replay, conflicting-run protection, and completeness-aware absence diagnostics; preserved explicit non-certification of NSE completeness and non-delisting interpretation of missing observations.",
   "validation": {
     "build54_user_reported_validation": "User confirmed Build 54 validation passed, including Ruff; exact test count and run metadata were not supplied.",
     "build55_authoring_validation": "Four new ledger tests passed; seven combined universe discovery/ledger tests passed. Full suite and Ruff require user environment.",
@@ -29,16 +29,23 @@
       "evidence_basis": "User-provided GitHub Actions screenshot showing green checks for all four jobs",
       "run_id": null,
       "run_id_note": "Not visible in supplied screenshot; intentionally not inferred."
+    },
+    "build55_integrated_user_reported_validation": {
+      "full_suite": "282 passed on Python 3.13 before correction patch; rerun required after applying this patch.",
+      "ruff": "All checks passed before correction patch; rerun required after applying this patch.",
+      "offline_release_audit": "Static PASS; environment SUPPORTED; acceptance BLOCKED because active universe is empty and live/provider/strategy validation remains outstanding.",
+      "correction_patch_validation": "Not yet run in user repository."
     }
   },
   "network_requests": 0,
   "usage_budget_reserved": false,
-  "included": "Project source, scripts, tests, docs, configuration, dashboard, workflows and existing data/report state; Build 55 adds universe ledger reconciliation.",
+  "included": "Tracked project source, scripts, tests, docs, configuration, dashboard and workflows. Generated reports under data/reports/ are ignored by Git unless explicitly selected for version control.",
   "excluded": [
     ".git",
     "__pycache__",
     ".pytest_cache",
     "*.pyc",
-    "logs runtime contents"
+    "logs runtime contents",
+    "ignored generated reports under data/reports/"
   ]
 }
