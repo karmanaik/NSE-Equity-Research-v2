@@ -1,0 +1,8 @@
+# Promotion requirements; all are project-level research eligibility gates.
+minimum_history_rows: 200
+stale_history_after_days: 7
+manual_review_file: config/universe_manual_reviews.csv
+active_universe_file: config/universe_active.csv
+registry_file: data/persistence/universe_verification_registry.csv
+sector_mapping_file: config/sector_mapping.yaml
+confirmation_phrase: PROMOTE VERIFIED YAHOO TICKERS

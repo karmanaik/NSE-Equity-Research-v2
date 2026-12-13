@@ -1,0 +1,10 @@
+version: "0.1.0"
+status: "draft_not_active"
+scoring_weights:
+  trend: 20
+  momentum: 20
+  relative_strength: 20
+  volume: 15
+  price_action: 15
+  volatility_and_risk: 10
+note: "Draft weights only. Do not score securities until rules are formally specified and tested."

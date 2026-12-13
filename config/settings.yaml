@@ -1,0 +1,41 @@
+project:
+  name: "NSE Equity Research"
+  environment: "development"
+  timezone: "Asia/Kolkata"
+  currency: "INR"
+
+data:
+  provider: "yfinance"
+  exchange_suffix: ".NS"
+  default_period: "1y"
+  interval: "1d"
+  auto_adjust: false
+  actions: true
+  database_path: "data/database/research.duckdb"
+  processed_dir: "data/processed"
+  reports_dir: "data/reports"
+  request_pause_seconds: 1.0
+  max_attempts: 4
+  backoff_seconds: 2.0
+  max_backoff_seconds: 30.0
+  initial_period: "5y"
+
+universe:
+  seed_file: "config/universe_seed.csv"
+  active_file: "config/universe_active.csv"
+  candidate_file: "config/yahoo_ticker_candidates.csv"
+  target_exchange: "NSE"
+  target_scope: "all_listed_equities"
+  require_verified_yahoo_ticker: true
+
+logging:
+  level: "INFO"
+  directory: "logs"
+
+ingestion:
+  initial_period: "2y"
+  overlap_days: 5
+  request_pause_seconds: 1.5
+  max_attempts: 3
+  retry_backoff_seconds: 2.0
+  batch_size: 25

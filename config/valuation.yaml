@@ -1,0 +1,16 @@
+# Illustrative DCF assumptions. These are research scenarios, not forecasts.
+# All financial inputs must use compatible currency and scale; no auto-scaling occurs.
+forecast_years: 5
+scenarios:
+  conservative:
+    fcf_growth: 0.04
+    discount_rate: 0.13
+    terminal_growth: 0.03
+  base:
+    fcf_growth: 0.08
+    discount_rate: 0.11
+    terminal_growth: 0.04
+  optimistic:
+    fcf_growth: 0.12
+    discount_rate: 0.10
+    terminal_growth: 0.05

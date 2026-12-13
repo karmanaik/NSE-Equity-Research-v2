@@ -1,0 +1,11 @@
+version: "0.1.0"
+status: "draft_not_active"
+scoring_weights:
+  growth: 20
+  profitability_and_efficiency: 20
+  financial_health: 15
+  cash_flow_quality: 15
+  valuation: 15
+  governance: 10
+  capital_allocation: 5
+note: "Draft weights only. Missing financial information must remain null and reduce data completeness."

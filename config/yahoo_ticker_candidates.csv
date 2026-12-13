@@ -1,0 +1,6 @@
+symbol,company_name,yahoo_ticker,exchange,verification_status,notes
+RELIANCE,Reliance Industries Ltd,RELIANCE.NS,NSE,candidate,Initial test candidate only
+TCS,Tata Consultancy Services Ltd,TCS.NS,NSE,candidate,Initial test candidate only
+INFY,Infosys Ltd,INFY.NS,NSE,candidate,Initial test candidate only
+HDFCBANK,HDFC Bank Ltd,HDFCBANK.NS,NSE,candidate,Initial test candidate only
+ICICIBANK,ICICI Bank Ltd,ICICIBANK.NS,NSE,candidate,Initial test candidate only

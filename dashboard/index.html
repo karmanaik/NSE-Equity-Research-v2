@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <meta name="description" content="Independent technical and fundamental research dashboard for NSE equities.">
+  <title>NSE Equity Research</title>
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="NSE Equity Research home">
+        <span class="brand-mark">ER</span>
+        <span><strong>Equity Research</strong><small>INDIA · NSE UNIVERSE</small></span>
+      </a>
+      <div class="side-label">WORKSPACES</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-item" data-view="technical"><span class="nav-icon">⌁</span> Technical screener</button>
+        <button class="nav-item" data-view="fundamental"><span class="nav-icon">▤</span> Fundamental screener</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="provider-card"><span class="status-dot"></span><div><b>Data provider</b><small>Yahoo Finance · yfinance</small></div></div>
+        <div class="sidebar-note">Independent research platform<br>Read-only · No broker integration</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumb"><span>RESEARCH</span><span class="crumb-sep">/</span><b id="breadcrumb-current">Overview</b></div>
+        <div class="top-actions"><span class="data-status" id="data-status"><i></i> Loading data</span><button class="icon-button" id="refresh-button" title="Reload dashboard data" aria-label="Reload dashboard data">↻</button></div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="page-heading"><div><div class="eyebrow">MARKET RESEARCH TERMINAL</div><h1>Research overview</h1><p>Two independent research engines. One consistent view of your research universe.</p></div><div class="updated-block"><span>DATA SNAPSHOT</span><b id="last-updated">Not available</b></div></div>
+        <div class="notice"><span class="notice-icon">ⓘ</span><div><b>Coverage limitation</b><p id="scope-notice">The current candidate universe is not a verified complete list of NSE equities.</p></div></div>
+        <div class="metric-grid">
+          <article class="metric-card"><div class="metric-label">TECHNICAL RECORDS</div><div class="metric-value" id="overview-technical-count">—</div><div class="metric-foot">Successfully screened candidates</div></article>
+          <article class="metric-card"><div class="metric-label">FUNDAMENTAL RECORDS</div><div class="metric-value" id="overview-fundamental-count">—</div><div class="metric-foot">Available research snapshots</div></article>
+          <article class="metric-card"><div class="metric-label">TECHNICAL RUN</div><div class="metric-value metric-text" id="overview-technical-run">—</div><div class="metric-foot">Latest report status</div></article>
+          <article class="metric-card"><div class="metric-label">FUNDAMENTAL RUN</div><div class="metric-value metric-text" id="overview-fundamental-run">—</div><div class="metric-foot">Latest report status</div></article>
+        </div>
+        <div class="workspace-grid">
+          <article class="workspace-card technical-card"><div class="workspace-top"><span class="workspace-icon">⌁</span><span class="workspace-tag">ENGINE 01</span></div><h2>Technical research</h2><p>Trend, momentum, relative strength, strategy candidates and indicative risk references.</p><div class="workspace-meta"><span>Daily timeframe</span><span>Rule-based</span></div><button class="text-link" data-open="technical">Open technical screener <span>→</span></button></article>
+          <article class="workspace-card fundamental-card"><div class="workspace-top"><span class="workspace-icon">▤</span><span class="workspace-tag">ENGINE 02</span></div><h2>Fundamental research</h2><p>Growth, profitability, financial health, valuation, peer comparisons and data coverage.</p><div class="workspace-meta"><span>Long-term research</span><span>Rule-based</span></div><button class="text-link" data-open="fundamental">Open fundamental screener <span>→</span></button></article>
+        </div>
+        <div class="section-heading"><div><h2>Data and methodology</h2><p>Important context before interpreting screening results.</p></div></div>
+        <div class="limitations-grid" id="limitations-list"></div>
+      </section>
+
+      <section class="view" id="view-technical">
+        <div class="page-heading"><div><div class="eyebrow">ENGINE 01 · SHORT-TERM RESEARCH</div><h1>Technical screener</h1><p>Daily-bar technical candidates, strategy flags and indicative risk references.</p></div><div class="view-pill">TECHNICAL ONLY</div></div>
+        <div class="notice warning"><span class="notice-icon">!</span><div><b>Research candidates, not trade instructions</b><p>Scores and strategy flags are unvalidated prototypes. Stop and target references are indicative calculations, not executable orders.</p></div></div>
+        <div class="metric-grid compact-grid">
+          <article class="metric-card"><div class="metric-label">CANDIDATES</div><div class="metric-value" id="technical-total">—</div></article>
+          <article class="metric-card"><div class="metric-label">COMPLETE SCORES</div><div class="metric-value" id="technical-complete">—</div></article>
+          <article class="metric-card"><div class="metric-label">ACTIVE STRATEGY FLAGS</div><div class="metric-value" id="technical-flags">—</div></article>
+          <article class="metric-card"><div class="metric-label">BENCHMARK · 63D</div><div class="metric-value metric-text" id="technical-benchmark">—</div></article>
+        </div>
+        <div class="filter-bar"><label class="search-box"><span>⌕</span><input id="technical-search" type="search" placeholder="Search ticker or company"></label><select id="technical-class-filter" aria-label="Filter by classification"><option value="">All classifications</option></select><select id="technical-strategy-filter" aria-label="Filter by strategy"><option value="">All strategies</option><option value="momentum_breakout">Momentum breakout</option><option value="trend_continuation">Trend continuation</option><option value="volatility_contraction_breakout">Volatility contraction</option><option value="relative_strength_leader">Relative strength leader</option><option value="reversal_watch">Reversal watch</option></select><select id="technical-sort" aria-label="Sort technical results"><option value="score">Sort: Score</option><option value="stock_return_63d_pct">Sort: 63D return</option><option value="latest_close">Sort: Price</option><option value="latest_rsi_14">Sort: RSI</option></select><button class="ghost-button" id="technical-reset">Reset</button></div>
+        <div class="table-card"><div class="table-header"><div><h2>Screening results</h2><p id="technical-result-count">No records loaded</p></div><button class="export-button" id="export-technical">↓ Export CSV</button></div><div class="table-scroll"><table><thead><tr><th>SECURITY</th><th>SCORE</th><th>CLASSIFICATION</th><th>63D RETURN</th><th>RSI (14)</th><th>ATR %</th><th>STRATEGIES</th></tr></thead><tbody id="technical-table"><tr><td colspan="7" class="empty-cell">No technical report available yet.</td></tr></tbody></table></div></div>
+      </section>
+
+      <section class="view" id="view-fundamental">
+        <div class="page-heading"><div><div class="eyebrow">ENGINE 02 · LONG-TERM RESEARCH</div><h1>Fundamental screener</h1><p>Financial performance, balance-sheet indicators and peer-relative research.</p></div><div class="view-pill">FUNDAMENTAL ONLY</div></div>
+        <div class="notice warning"><span class="notice-icon">!</span><div><b>Coverage varies by company and sector</b><p>Yahoo Finance statements may be incomplete or inconsistently classified. Missing values are unknown, not zero. Peer comparisons use only the available snapshot universe.</p></div></div>
+        <div class="metric-grid compact-grid">
+          <article class="metric-card"><div class="metric-label">COMPANIES</div><div class="metric-value" id="fundamental-total">—</div></article>
+          <article class="metric-card"><div class="metric-label">PEER SCORES AVAILABLE</div><div class="metric-value" id="fundamental-peer-count">—</div></article>
+          <article class="metric-card"><div class="metric-label">SECTORS REPRESENTED</div><div class="metric-value" id="fundamental-sectors">—</div></article>
+          <article class="metric-card"><div class="metric-label">FILTER PASSES</div><div class="metric-value" id="fundamental-filter-passes">—</div></article>
+        </div>
+        <div class="filter-bar"><label class="search-box"><span>⌕</span><input id="fundamental-search" type="search" placeholder="Search ticker, company or industry"></label><select id="fundamental-sector-filter" aria-label="Filter by sector"><option value="">All sectors</option></select><select id="fundamental-class-filter" aria-label="Filter by peer classification"><option value="">All peer classifications</option></select><select id="fundamental-sort" aria-label="Sort fundamental results"><option value="peer_score">Sort: Peer score</option><option value="revenue_cagr_3y">Sort: Revenue CAGR</option><option value="roe">Sort: ROE</option><option value="trailing_pe">Sort: P/E</option></select><button class="ghost-button" id="fundamental-reset">Reset</button></div>
+        <div class="table-card"><div class="table-header"><div><h2>Fundamental results</h2><p id="fundamental-result-count">No records loaded</p></div><button class="export-button" id="export-fundamental">↓ Export CSV</button></div><div class="table-scroll"><table><thead><tr><th>COMPANY</th><th>SECTOR</th><th>PEER SCORE</th><th>REVENUE CAGR</th><th>ROE</th><th>DEBT / EQUITY</th><th>P/E</th><th>DATA BASIS</th></tr></thead><tbody id="fundamental-table"><tr><td colspan="8" class="empty-cell">No fundamental report available yet.</td></tr></tbody></table></div></div>
+      </section>
+
+      <footer class="footer"><span>NSE EQUITY RESEARCH · READ-ONLY RESEARCH TERMINAL</span><span>Data: Yahoo Finance via yfinance · Not investment advice</span></footer>
+    </main>
+  </div>
+  <div class="detail-backdrop" id="detail-backdrop"></div>
+  <aside class="detail-panel" id="detail-panel" role="dialog" aria-modal="true" aria-label="Security research details" aria-hidden="true"><div class="detail-head"><div><span class="eyebrow" id="detail-kicker">SECURITY DETAIL</span><h2 id="detail-title">—</h2><p id="detail-subtitle">—</p></div><button class="icon-button" id="detail-close" aria-label="Close details">×</button></div><div id="detail-content"></div></aside>
+  <script src="./assets/app.js" defer></script>
+</body>
+</html>

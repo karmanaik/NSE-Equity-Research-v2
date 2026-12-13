@@ -1,0 +1,6 @@
+symbol,company_name,yahoo_ticker,exchange,verification_status,notes
+RELIANCE,Reliance Industries Ltd,RELIANCE.NS,NSE,seed_only,Smoke-test seed; verify live availability
+TCS,Tata Consultancy Services Ltd,TCS.NS,NSE,seed_only,Smoke-test seed; verify live availability
+INFY,Infosys Ltd,INFY.NS,NSE,seed_only,Smoke-test seed; verify live availability
+HDFCBANK,HDFC Bank Ltd,HDFCBANK.NS,NSE,seed_only,Smoke-test seed; verify live availability
+ICICIBANK,ICICI Bank Ltd,ICICIBANK.NS,NSE,seed_only,Smoke-test seed; verify live availability

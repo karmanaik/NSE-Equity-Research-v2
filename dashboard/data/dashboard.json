@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-09T11:06:20.950551+00:00",
+  "provider": "Yahoo Finance via yfinance",
+  "scope_notice": "The current candidate universe is not a verified complete list of NSE equities.",
+  "technical": {
+    "run": {},
+    "rows": [],
+    "source_file": "technical_screen_latest.csv"
+  },
+  "fundamental": {
+    "run": {},
+    "rows": [],
+    "source_file": "fundamental_peer_screen.csv or fundamental_analysis.json"
+  },
+  "limitations": [
+    "Research dashboard only; no broker connection or order placement.",
+    "Yahoo Finance data may be incomplete, revised, delayed or inconsistently classified.",
+    "Universe coverage is limited to supplied and successfully processed ticker candidates.",
+    "Fundamental publication-time data is not reliably available; historical point-in-time claims are unsupported.",
+    "Missing values are unknown and are never interpreted as zero or positive evidence.",
+    "Technical and fundamental scores are research prototypes, not validated investment recommendations."
+  ]
+}

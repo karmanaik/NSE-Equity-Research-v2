@@ -1,0 +1,24 @@
+version: "1.0.0"
+# These are fixed evaluation settings, not parameters to optimise against results.
+walk_forward:
+  folds: 4
+  min_history_fraction: 0.50
+market_regime:
+  benchmark_sma_window: 200
+  benchmark_slope_lookback: 63
+stress_scenarios:
+  - name: base
+    slippage_bps_per_side: 5
+    max_participation_rate: 0.01
+  - name: higher_slippage
+    slippage_bps_per_side: 10
+    max_participation_rate: 0.01
+  - name: stressed_liquidity
+    slippage_bps_per_side: 20
+    max_participation_rate: 0.005
+strategies:
+  - momentum_breakout
+  - trend_continuation
+  - volatility_contraction_breakout
+  - relative_strength_leader
+  - reversal_watch

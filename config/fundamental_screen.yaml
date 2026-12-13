@@ -1,0 +1,13 @@
+# Optional universal screening thresholds. Empty by default: configure thresholds
+# only after deciding whether they are appropriate for the target sector/universe.
+minimum_peer_count: 5
+minimum_peer_dimensions: 3
+filters: {}
+# Example (do not apply blindly across sectors):
+# filters:
+#   revenue_cagr_3y:
+#     min: 0.05
+#   roe:
+#     min: 0.12
+#   debt_to_equity:
+#     max: 1.0

@@ -1,0 +1,179 @@
+name: Budgeted research pipeline and candidate verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Select a bounded candidate-verification run or the approved-universe research pipeline.
+        required: true
+        type: choice
+        default: research_pipeline
+        options:
+          - research_pipeline
+          - candidate_verification
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-research-persistence
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout application code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout persistence branch (if it exists)
+        id: persistence
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: persisted
+          fetch-depth: 1
+
+      - name: Initialise persistence branch if needed
+        shell: bash
+        run: |
+          if [ ! -d persisted/.git ]; then
+            mkdir -p persisted
+            cd persisted
+            git init
+            git checkout --orphan data
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fi
+          mkdir -p persisted/data
+          for path in raw historical processed reports database persistence; do
+            if [ -d "persisted/data/$path" ]; then
+              mkdir -p "data/$path"
+              cp -a "persisted/data/$path/." "data/$path/"
+            fi
+          done
+          if [ -f persisted/dashboard-data.json ]; then
+            cp persisted/dashboard-data.json dashboard/data/dashboard.json
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Run offline environment preflight before budget reservation
+        run: python scripts/run_environment_preflight.py --mode "${{ inputs.mode }}" --output data/reports/environment_preflight_latest.json
+
+      - name: Require approved active universe for research pipeline mode
+        if: inputs.mode == 'research_pipeline'
+        run: python scripts/check_active_universe.py
+
+      - name: Enforce monthly budget before Yahoo requests
+        id: budget
+        shell: bash
+        run: |
+          BRANCH_BYTES=$(du -sb persisted 2>/dev/null | cut -f1 || echo 0)
+          python scripts/manage_usage_budget.py preflight --persistence-size-bytes "$BRANCH_BYTES" | tee budget-preflight.json
+          echo "started_epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
+          echo "run_id=$(python -c 'import json; print(json.load(open("budget-preflight.json"))["run_id"])')" >> "$GITHUB_OUTPUT"
+
+      - name: Verify next rotating Yahoo candidate batch and capture pre-promotion history
+        if: inputs.mode == 'candidate_verification'
+        env:
+          NSE_RESEARCH_BUDGET_RESERVED: "true"
+        run: python scripts/run_universe_verification_queue.py --batch-size 5 --budget-already-reserved
+
+      - name: Ingest approved active-universe market data
+        if: inputs.mode == 'research_pipeline'
+        run: python scripts/run_market_data_ingestion.py
+
+      - name: Audit local historical candidate coverage
+        run: python scripts/run_universe_coverage_audit.py
+
+      - name: Build universe readiness report
+        run: python scripts/build_universe_readiness_report.py
+
+      - name: Prepare manual promotion review template
+        run: python scripts/manage_universe_promotion.py --prepare-review
+
+      - name: Build promotion eligibility report
+        run: python scripts/manage_universe_promotion.py
+
+      - name: Run technical screening engine
+        if: inputs.mode == 'research_pipeline'
+        run: python scripts/run_technical_screen.py
+
+      - name: Fetch fundamental snapshots
+        if: inputs.mode == 'research_pipeline'
+        run: python scripts/run_fundamental_snapshot.py
+
+      - name: Run fundamental analysis engine
+        if: inputs.mode == 'research_pipeline'
+        run: python scripts/run_fundamental_analysis.py
+
+      - name: Run fundamental peer screen
+        if: inputs.mode == 'research_pipeline'
+        run: python scripts/run_fundamental_peer_screen.py
+
+      - name: Build dashboard data
+        if: inputs.mode == 'research_pipeline'
+        run: python scripts/build_dashboard_data.py
+
+      - name: Create checksummed snapshot
+        run: python scripts/manage_snapshot.py create --output data/snapshots/research-state.zip
+
+      - name: Enforce snapshot size ceiling
+        if: success()
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          cfg = yaml.safe_load(Path('config/usage_budget.yaml').read_text())
+          size = Path('data/snapshots/research-state.zip').stat().st_size / (1024 * 1024)
+          limit = float(cfg['max_snapshot_mb'])
+          if size > limit:
+              raise SystemExit(f'Snapshot is {size:.1f} MB; configured ceiling is {limit} MB')
+          print(f'Snapshot size: {size:.2f} MB / {limit} MB')
+          PY
+
+      - name: Close monthly usage record
+        if: always() && steps.budget.outcome == 'success'
+        run: |
+          python scripts/manage_usage_budget.py finish \
+            --run-id '${{ steps.budget.outputs.run_id }}' \
+            --started-epoch '${{ steps.budget.outputs.started_epoch }}' \
+            --success '${{ job.status == 'success' }}'
+
+      - name: Stage safe persistence publication
+        if: always() && steps.budget.outcome == 'success'
+        run: |
+          python scripts/prepare_persistence_publish.py \
+            --source . \
+            --previous persisted \
+            --output published \
+            --success '${{ job.status == 'success' }}'
+
+      - name: Publish persistent state and usage ledger to data branch
+        if: always() && steps.budget.outcome == 'success'
+        shell: bash
+        run: |
+          cd published
+          git init -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git add -A
+          git commit -m "Refresh research state ${GITHUB_RUN_ID}"
+          git push --force origin HEAD:data

@@ -1,0 +1,4 @@
+version: "0.1.0"
+status: "draft_not_active"
+currency: "INR"
+note: "Risk and position-sizing rules will be implemented only after technical backtesting design is approved."

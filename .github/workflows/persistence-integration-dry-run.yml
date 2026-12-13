@@ -1,0 +1,176 @@
+name: Persistence integration dry run (synthetic data only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type RUN_SYNTHETIC_PERSISTENCE_TEST to authorize temporary test-branch creation/deletion.
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-persistence-integration-dry-run
+  cancel-in-progress: false
+
+jobs:
+  publish-synthetic-state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      test_branch: ${{ steps.branch.outputs.name }}
+    steps:
+      - name: Require explicit synthetic-test confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          if [ "$CONFIRMATION" != "RUN_SYNTHETIC_PERSISTENCE_TEST" ]; then
+            echo "Confirmation did not match. No remote branch was created."
+            exit 1
+          fi
+
+      - name: Checkout application code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create synthetic checksummed snapshot
+        run: |
+          PYTHONPATH=src python scripts/persistence_dry_run.py create --output "$RUNNER_TEMP/research-state.zip"
+
+      - name: Publish isolated temporary test branch
+        id: branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="persistence-dry-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/dry-run-state"
+          cp "$RUNNER_TEMP/research-state.zip" "$RUNNER_TEMP/dry-run-state/research-state.zip"
+          git switch --orphan "$BRANCH"
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p dry-run
+          cp "$RUNNER_TEMP/dry-run-state/research-state.zip" dry-run/research-state.zip
+          printf '{"purpose":"synthetic persistence integration test","run_id":"%s","test_only":true}\n' "$GITHUB_RUN_ID" > dry-run/branch-marker.json
+          git add dry-run
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Create isolated persistence dry run ${GITHUB_RUN_ID}"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "Published isolated synthetic branch: $BRANCH"
+          echo "No production data or Yahoo Finance requests were used."
+
+  restore-on-fresh-runner:
+    needs: publish-synthetic-state
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout application code
+        uses: actions/checkout@v4
+
+      - name: Checkout synthetic persistence branch on a fresh runner
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.publish-synthetic-state.outputs.test_branch }}
+          path: persisted
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify remote branch contains only the expected synthetic payload
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          marker = json.loads(Path('persisted/dry-run/branch-marker.json').read_text())
+          if marker.get('test_only') is not True or marker.get('run_id') != __import__('os').environ['GITHUB_RUN_ID']:
+              raise SystemExit('Remote test branch marker is invalid')
+          snapshot = Path('persisted/dry-run/research-state.zip')
+          if not snapshot.is_file() or snapshot.stat().st_size > 5 * 1024 * 1024:
+              raise SystemExit('Synthetic snapshot is missing or exceeds the 5 MiB test ceiling')
+          PY
+
+      - name: Restore and verify synthetic state
+        run: |
+          PYTHONPATH=src python scripts/persistence_dry_run.py recover \
+            --snapshot persisted/dry-run/research-state.zip \
+            --workspace "$RUNNER_TEMP/recovered-state" \
+            --receipt persisted/dry-run/recovery-receipt.json \
+            --run-id "$GITHUB_RUN_ID"
+
+      - name: Publish recovery receipt to the temporary branch
+        env:
+          TEST_BRANCH: ${{ needs.publish-synthetic-state.outputs.test_branch }}
+        run: |
+          git -C persisted config user.name "github-actions[bot]"
+          git -C persisted config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C persisted add dry-run/recovery-receipt.json
+          git -C persisted commit -m "Record fresh-runner recovery ${GITHUB_RUN_ID}"
+          git -C persisted push origin "HEAD:refs/heads/$TEST_BRANCH"
+
+  verify-second-fresh-runner:
+    needs: [publish-synthetic-state, restore-on-fresh-runner]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout application code
+        uses: actions/checkout@v4
+
+      - name: Checkout updated synthetic branch on another fresh runner
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.publish-synthetic-state.outputs.test_branch }}
+          path: persisted
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify receipt survived a second runner replacement
+        run: |
+          PYTHONPATH=src python scripts/persistence_dry_run.py verify-receipt \
+            --snapshot persisted/dry-run/research-state.zip \
+            --receipt persisted/dry-run/recovery-receipt.json \
+            --run-id "$GITHUB_RUN_ID"
+
+  cleanup-temporary-branch:
+    if: always()
+    needs: [publish-synthetic-state, restore-on-fresh-runner, verify-second-fresh-runner]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout application code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Delete only this run's verified temporary test branch
+        env:
+          TEST_BRANCH: persistence-dry-run-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          case "$TEST_BRANCH" in
+            persistence-dry-run-*) ;;
+            *) echo "Refusing unexpected branch name: $TEST_BRANCH"; exit 1 ;;
+          esac
+          if git ls-remote --exit-code --heads origin "$TEST_BRANCH" >/dev/null 2>&1; then
+            git fetch --no-tags origin "$TEST_BRANCH"
+            MARKER="$(git show FETCH_HEAD:dry-run/branch-marker.json)"
+            printf '%s' "$MARKER" | python -c 'import json,sys,os; d=json.load(sys.stdin); assert d.get("test_only") is True; assert d.get("run_id") == os.environ["GITHUB_RUN_ID"]'
+            git push origin --delete "$TEST_BRANCH"
+            echo "Deleted verified temporary branch: $TEST_BRANCH"
+          else
+            echo "Temporary branch was not created or is already absent."
+          fi

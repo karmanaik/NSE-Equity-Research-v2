@@ -1,0 +1,10 @@
+version: "0.1.0-research"
+strategy: "20_session_breakout_prototype"
+initial_capital_inr: 100000
+risk_fraction: 0.01
+max_capital_fraction: 0.95
+atr_multiple: 2.0
+target_r_multiple: 2.0
+max_holding_bars: 20
+fee_bps_per_side: 5.0
+slippage_bps_per_side: 5.0

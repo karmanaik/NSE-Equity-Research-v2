@@ -1,0 +1,13 @@
+version: "0.1.0"
+source_scope: "approved_yahoo_subset_not_complete_nse_master"
+snapshot_file: "data/persistence/universe_membership_snapshots.csv"
+identity_crosswalk_file: "config/security_identity_crosswalk.csv"
+identity_crosswalk_template_file: "config/security_identity_crosswalk_template.csv"
+allow_historical_backdating: false
+allow_automatic_ticker_alias_merging: false
+point_in_time_claims_enabled: false
+limitations:
+  - "Current approved universe is not a complete NSE security master."
+  - "Snapshots are point observations and do not establish membership between captures."
+  - "No historical delisted-security master is available from the Yahoo-only data scope."
+  - "Fundamental publication timestamps are not reliable enough for point-in-time fundamental backtesting."

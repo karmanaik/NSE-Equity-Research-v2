@@ -1,0 +1,28 @@
+version: "1.0.0"
+initial_capital_inr: 1000000
+risk_fraction_per_trade: 0.01
+max_positions: 8
+max_single_stock_exposure_fraction: 0.20
+max_sector_exposure_fraction: 0.35
+max_portfolio_open_risk_fraction: 0.05
+max_drawdown_halt_pct: 20.0
+atr_multiple: 2.0
+target_r_multiple: 2.0
+max_holding_bars: 20
+slippage_bps_per_side: 5.0
+max_participation_rate: 0.01
+# Explicit manual classifications for the small seed universe; review before expanding.
+ticker_sectors:
+  RELIANCE.NS: diversified
+  TCS.NS: it_services
+  INFY.NS: it_services
+  HDFCBANK.NS: bank
+  ICICIBANK.NS: bank
+benchmark_ticker: "^NSEI"
+methodology_notes:
+  - "All positions share one cash balance; no independent per-ticker capital sleeves."
+  - "Sector caps use the configured ticker_sectors map; unmapped tickers share an unknown sector bucket."
+  - "Daily-bar fills are approximations; stop is assumed before target when both are touched."
+  - "No taxes on realised capital gains are modelled."
+  - "No portfolio-wide forced liquidation at the end of the test period."
+  - "This is a research simulation, not a live trading system."

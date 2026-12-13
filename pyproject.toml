@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nse-equity-research"
+version = "0.33.0"
+description = "Independent rule-based technical and fundamental research platform for NSE equities"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "yfinance>=0.2.54",
+  "pandas>=2.2.0",
+  "numpy>=1.26.0",
+  "duckdb>=1.1.0",
+  "pyarrow>=18.0.0",
+  "PyYAML>=6.0.2",
+  "pydantic>=2.10.0",
+  "requests>=2.32.0"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

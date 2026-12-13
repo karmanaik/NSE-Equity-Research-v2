@@ -1,0 +1,26 @@
+{
+  "build": 50,
+  "package_version": "0.33.0",
+  "project": "NSE-Equity-Research",
+  "change": "Expanded supported Python range to 3.11-3.13; added a three-version GitHub Actions CI matrix; updated runtime preflight, release-readiness checks, README and regression tests. Python 3.14 remains unsupported.",
+  "validation": {
+    "build49_user_reported_ruff": "All checks passed on Python 3.13",
+    "build49_user_reported_database_tests": "4 passed on Python 3.13",
+    "build49_user_reported_full_suite": "264 passed on Python 3.13",
+    "build50_authoring_validation": "Pending full dependency-enabled test and Ruff run",
+    "ci_matrix": "Pending GitHub Actions execution on Python 3.11, 3.12 and 3.13",
+    "live_yahoo_acceptance": "NOT PERFORMED",
+    "public_deployment": "NOT PERFORMED",
+    "acceptance_status": "BLOCKED pending CI matrix, active universe verification, live provider acceptance, persistence integration and strategy validation"
+  },
+  "network_requests": 0,
+  "usage_budget_reserved": false,
+  "included": "Project source, scripts, tests, configuration, docs, dashboard, workflows and current data/report state",
+  "excluded": [
+    ".git",
+    "__pycache__",
+    ".pytest_cache",
+    "*.pyc",
+    "logs runtime contents"
+  ]
+}

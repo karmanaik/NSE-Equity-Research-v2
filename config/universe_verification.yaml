@@ -1,0 +1,13 @@
+# Rotating, bounded Yahoo ticker verification. These are project controls, not provider quotas.
+batch_size: 20
+max_batch_size: 100
+pause_seconds: 1.0
+candidate_history_period: 2y
+candidate_history_refresh_days: 7
+refresh_days:
+  yahoo_equity_verified: 30
+  history_only_or_metadata_inconclusive: 7
+  unverified: 3
+  error: 1
+minimum_history_rows: 200
+stale_history_after_days: 7

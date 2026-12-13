@@ -1,0 +1,15 @@
+version: "0.2.0"
+source: "Yahoo Finance company metadata (yfinance)"
+status: "keyword_classification_prototype"
+note: >-
+  Sector classification is inferred from provider sector/industry strings. Unknown or
+  ambiguous classifications remain general. Review mappings before using results.
+models:
+  bank: ["bank"]
+  nbfc: ["nbfc", "non-bank", "non bank", "consumer finance", "housing finance", "lending", "credit"]
+  insurance: ["insurance"]
+  it_services: ["information technology", "software - infrastructure", "software - application", "it services", "technology services"]
+  pharma: ["drug manufacturers", "pharmaceutical", "biotechnology", "life sciences"]
+  fmcg: ["consumer defensive", "packaged foods", "household products", "personal products", "tobacco"]
+  capital_goods: ["capital goods", "industrial machinery", "engineering", "electrical equipment"]
+  manufacturing: ["industrial", "manufacturing", "automobiles", "auto components", "chemicals", "building materials", "steel", "metals"]

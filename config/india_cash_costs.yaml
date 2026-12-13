@@ -1,0 +1,27 @@
+version: "1.0.0"
+market: "NSE equity cash delivery"
+price_basis: "split_adjusted"
+# Baseline rates for research estimates. Review against current NSE circulars
+# and the selected broker's tariff before interpreting results as contract-note exact.
+stt_rate: 0.001
+exchange_rate: 0.0000322
+sebi_rate: 0.000001
+stamp_duty_rate: 0.00015
+gst_rate: 0.18
+# Illustrative flat discount-broker assumption; not universal.
+brokerage_per_order_inr: 20.0
+# Excluded by default because DP charges depend on broker/depository/account tariff.
+dp_charge_per_sell_order_inr: 0.0
+slippage_bps_per_side: 5.0
+max_participation_rate: 0.01
+source_notes:
+  stt: "NSE levies page: delivery purchase 0.1% buyer and delivery sale 0.1% seller; rates effective 1 Apr 2026."
+  exchange: "NSE circular NSE/FA/61137 dated 14 Mar 2024: cash market ₹3.22 per lakh each side up to monthly traded value tier threshold. Verify newer circulars before use."
+  sebi: "NSE levies page: ₹10 per crore on sale and purchase transactions."
+  stamp: "NSE levies page: 0.015% buyer for delivery transfer of securities other than debentures."
+  gst: "NSE levies page: 18% GST on stock broker services. Model applies GST to brokerage, exchange, SEBI and configured DP service charges."
+limitations:
+  - "Brokerage and DP charges vary by broker and account; brokerage default is illustrative."
+  - "Exchange charges may be tiered by member monthly turnover; flat baseline is a simplification."
+  - "Statutory rounding and contract-note line-item rounding are not fully replicated."
+  - "Capital-gains tax, DP charges, call-and-trade fees, and other broker-specific fees are excluded unless configured."

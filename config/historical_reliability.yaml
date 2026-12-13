@@ -1,0 +1,7 @@
+# Conservative offline checks. Calendar gaps are review flags, not session failures.
+stale_after_days: 7
+suspicious_daily_move_pct: 40.0
+minimum_history_rows_for_review: 200
+calendar_gap_days: 4
+provider: yfinance
+adjusted_price_source: "Yahoo Adj Close / Close factor"
