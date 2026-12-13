@@ -27,11 +27,16 @@ def main() -> None:
     fact_frames = []
     for item in universe.to_dict(orient="records"):
         ticker = item["yahoo_ticker"]
-        snapshot = fetch_fundamental_snapshot(ticker)
-        save_fundamental_snapshot(snapshot, raw_dir)
-        time.sleep(2.0)  # conservative pacing for the unofficial Yahoo Finance interface
-        analyses.append(analyse_fundamental_snapshot(snapshot))
-        frame = normalize_statement_rows(snapshot)
+        try:
+            snapshot = fetch_fundamental_snapshot(ticker)
+            save_fundamental_snapshot(snapshot, raw_dir)
+            time.sleep(2.0)  # conservative pacing for the unofficial Yahoo Finance interface
+            analysis = analyse_fundamental_snapshot(snapshot)
+            frame = normalize_statement_rows(snapshot)
+        except Exception as exc:  # noqa: BLE001 - one bad ticker must not stop the run
+            print(f"{ticker}: {exc}")
+            continue
+        analyses.append(analysis)
         if not frame.empty:
             fact_frames.append(frame)
 

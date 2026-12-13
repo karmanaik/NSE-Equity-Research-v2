@@ -177,6 +177,8 @@ def build_dashboard_payload(reports_dir: str | Path, output_path: str | Path) ->
         except (OSError, json.JSONDecodeError):
             fundamental_run = {"status": "unreadable_run_metadata"}
 
+    fundamental_run.pop("results", None)
+
     payload = {
         "schema_version": "1.0.0",
         "generated_at_utc": datetime.now(UTC).isoformat(),

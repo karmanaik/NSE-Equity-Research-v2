@@ -1,0 +1,116 @@
+name: Research screens
+
+on:
+  schedule:
+    - cron: "30 5 * * 1-5"
+    - cron: "15 11 * * 1-5"
+    - cron: "30 1 * * 6"     # fundamental: 07:00 IST, Saturday
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        default: technical
+        options: [technical, fundamental, both]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-research-persistence
+  cancel-in-progress: false
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      MODE: ${{ inputs.mode || (github.event.schedule == '30 1 * * 6' && 'fundamental') || 'technical' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Restore last good reports
+        id: restore
+        shell: bash
+        run: |
+          rc=0
+          git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            git fetch --depth=1 origin data
+            git worktree add --detach ../data-branch FETCH_HEAD
+          elif [ "$rc" -eq 2 ]; then
+            git worktree add --detach ../data-branch
+            git -C ../data-branch checkout --orphan data
+            git -C ../data-branch rm -rfq .
+          else
+            echo "Could not reach the data branch."
+            exit 1
+          fi
+          mkdir -p ../data-branch/data/reports
+
+      - name: Technical screen
+        if: env.MODE != 'fundamental'
+        run: |
+          python scripts/run_technical_screen.py
+          python - <<'PY'
+          import json, shutil
+          run = json.load(open("data/reports/technical_screen_run.json"))
+          done, total = run["successful"], run["universe_count"]
+          print(f"Technical: {done} of {total} succeeded")
+          if done < 0.85 * total:
+              raise SystemExit("Under 85% succeeded; keeping the previous technical data.")
+          for name in ("technical_screen_latest.csv", "technical_screen_run.json"):
+              shutil.copy(f"data/reports/{name}", f"../data-branch/data/reports/{name}")
+          PY
+
+      - name: Fundamental screen
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' && env.MODE != 'technical' }}
+        run: |
+          python scripts/run_fundamental_analysis.py
+          python scripts/run_fundamental_peer_screen.py
+          python - <<'PY'
+          import shutil
+          import pandas as pd
+          rows = pd.read_csv("data/reports/fundamental_peer_screen.csv")
+          share = rows["sector"].notna().mean()
+          print(f"Fundamental: {share:.0%} of {len(rows)} stocks returned data")
+          if share < 0.85:
+              raise SystemExit("Under 85% returned data; keeping the previous fundamental data.")
+          for name in ("fundamental_peer_screen.csv", "fundamental_peer_screen.json"):
+              shutil.copy(f"data/reports/{name}", f"../data-branch/data/reports/{name}")
+          PY
+
+      - name: Build and save dashboard
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        shell: bash
+        run: |
+          mkdir -p data/reports
+          for name in technical_screen_latest.csv technical_screen_run.json \
+                      fundamental_peer_screen.csv fundamental_peer_screen.json; do
+            rm -f "data/reports/$name"
+            if [ -f "../data-branch/data/reports/$name" ]; then
+              cp "../data-branch/data/reports/$name" "data/reports/$name"
+            fi
+          done
+          if [ ! -f data/reports/technical_screen_latest.csv ] &&
+             [ ! -f data/reports/fundamental_peer_screen.csv ]; then
+            echo "No good data yet; dashboard left unchanged."
+            exit 0
+          fi
+          python scripts/build_dashboard_data.py
+          cp dashboard/data/dashboard.json ../data-branch/dashboard-data.json
+          cd ../data-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dashboard-data.json data/reports
+          git diff --cached --quiet || git commit -m "Research screens ${GITHUB_RUN_ID}"
+          git push origin HEAD:data

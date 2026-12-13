@@ -1,8 +1,25 @@
+import shutil
 from pathlib import Path
 
-from nse_equity_research.release.readiness import audit_release_readiness
+import pytest
+
+from nse_equity_research.release.readiness import REQUIRED_FILES, audit_release_readiness
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def empty_universe_repo(tmp_path_factory, monkeypatch):
+    """Audit a copy with an empty universe, whatever the real one contains."""
+    copy = tmp_path_factory.mktemp("repo")
+    for item in [*REQUIRED_FILES, "pyproject.toml", "src/nse_equity_research/__init__.py"]:
+        target = copy / item
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / item, target)
+    (copy / "config/universe_active.csv").write_text(
+        "symbol,yahoo_ticker,verification_status\n", encoding="utf-8"
+    )
+    monkeypatch.setitem(globals(), "ROOT", copy)
 
 
 def test_release_audit_separates_static_readiness_from_live_acceptance():
