@@ -84,6 +84,8 @@ def reconcile_discovery_run(
         if not report_path.exists():
             raise RuntimeError(f"Run state exists but report is missing: {report_path}")
         replay_registry = pd.read_csv(registry_path).fillna("") if registry_path.exists() else pd.DataFrame(columns=REGISTRY_COLUMNS)
+        if not replay_registry.empty:
+            replay_registry["company_name"] = replay_registry["company_name"].astype("string")
         return replay_registry, json.loads(report_path.read_text(encoding="utf-8"))
     if observations["run_id"].eq(effective_run_id).any():
         raise ValueError(f"run_id {effective_run_id!r} already exists without replay metadata; refusing overwrite")
