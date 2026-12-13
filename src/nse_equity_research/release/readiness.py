@@ -132,10 +132,27 @@ def audit_release_readiness(root: Path, python_version: tuple[int, int] | None =
         },
         "acceptance_status": "READY_FOR_ACCEPTANCE_TESTING" if acceptance_ready else "BLOCKED",
         "acceptance_blockers": blockers,
-        "limitations": [
-            "Static checks do not prove provider reachability, data quality, browser rendering or strategy profitability.",
-            "Yahoo screener candidate observations are not a certified or complete NSE security master.",
-            "An empty active universe is not treated as a successful research run.",
-            "GitHub Actions persistence evidence may be user-confirmed from a screenshot and is not independently queried by this offline audit.",
+               "limitations": [
+            (
+                "Static checks do not prove provider reachability, data quality, "
+                "browser rendering or strategy profitability."
+            ),
+            (
+                "Yahoo screener candidate observations are not a certified or "
+                "complete NSE security master."
+            ),
+            (
+                "An empty active universe is not treated as a successful "
+                "research run."
+            ),
+            (
+                "GitHub Actions persistence evidence may be user-confirmed "
+                "from a screenshot and is not independently queried by this "
+                "offline audit."
+            ),
+            (
+                "READY_FOR_ACCEPTANCE_TESTING means prerequisites for a live "
+                "acceptance exercise are present; it does not mean production "
+                "acceptance or strategy validation is complete."
+            ),
         ],
-    }
