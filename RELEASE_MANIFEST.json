@@ -4,19 +4,22 @@
   "project": "NSE-Equity-Research",
   "change": "Added a persistent historical ledger for bounded Yahoo screener candidate observations with deterministic same-run replay, conflicting-run protection, and completeness-aware absence diagnostics; preserved explicit non-certification of NSE completeness and non-delisting interpretation of missing observations.",
   "validation": {
-    "build54_user_reported_validation": "User confirmed Build 54 validation passed, including Ruff; exact test count and run metadata were not supplied.",
-    "build55_authoring_validation": "Four new ledger tests passed; seven combined universe discovery/ledger tests passed. Full suite and Ruff require user environment.",
+    "build55_integrated_user_reported_validation": {
+      "full_suite": "288 passed on the user's local Python 3.13 environment.",
+      "github_actions_ci": {
+        "commit": "9c74444",
+        "python_3_11": "PASS",
+        "python_3_12": "PASS",
+        "python_3_13": "PASS",
+        "evidence_basis": "User-provided GitHub Actions screenshot showing all three CI matrix jobs green."
+      },
+      "offline_release_audit": "Static PASS; environment SUPPORTED; acceptance BLOCKED because the active universe is empty and live/provider/strategy validation remains outstanding.",
+      "ruff": "Not confirmed after the final universe_ledger.py correction; rerun before merge."
+    },
     "live_yahoo_acceptance": "NOT_PERFORMED",
     "nse_listing_certification": "NOT_AVAILABLE_FROM_YAHOO_ONLY_SCOPE",
     "active_universe_activation": "NOT_PERFORMED",
     "historical_strategy_and_point_in_time_validation": "NOT_PROVEN",
-    "build52_user_reported_ruff": "All checks passed on Python 3.13",
-    "build52_user_reported_full_suite": "271 passed on Python 3.13",
-    "build52_user_reported_offline_acceptance": "11/11 passed; zero network requests",
-    "build53_authoring_validation": "User-reported full suite and Ruff passed; exact evidence as recorded in Build 54 notes.",
-    "build53_user_reported_ruff": "All checks passed on Python 3.13",
-    "build53_user_reported_full_suite": "275 passed on Python 3.13",
-    "build53_user_reported_offline_acceptance": "11/11 passed; zero network requests",
     "github_actions_persistence_integration": {
       "status": "USER_CONFIRMED_PASS",
       "workflow": ".github/workflows/persistence-integration-dry-run.yml",
@@ -26,15 +29,9 @@
         "verify-second-fresh-runner": "PASS",
         "cleanup-temporary-branch": "PASS"
       },
-      "evidence_basis": "User-provided GitHub Actions screenshot showing green checks for all four jobs",
+      "evidence_basis": "User-provided GitHub Actions screenshot showing green checks for all four jobs.",
       "run_id": null,
       "run_id_note": "Not visible in supplied screenshot; intentionally not inferred."
-    },
-    "build55_integrated_user_reported_validation": {
-      "full_suite": "282 passed on Python 3.13 before correction patch; rerun required after applying this patch.",
-      "ruff": "All checks passed before correction patch; rerun required after applying this patch.",
-      "offline_release_audit": "Static PASS; environment SUPPORTED; acceptance BLOCKED because active universe is empty and live/provider/strategy validation remains outstanding.",
-      "correction_patch_validation": "Not yet run in user repository."
     }
   },
   "network_requests": 0,
