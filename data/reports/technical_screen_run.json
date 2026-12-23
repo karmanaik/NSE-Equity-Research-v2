@@ -1,11 +1,16 @@
 {
-  "run_timestamp_utc": "2026-12-22T12:12:08.594291+00:00",
+  "run_timestamp_utc": "2026-12-23T06:29:12.490217+00:00",
   "universe_count": 821,
-  "successful": 821,
-  "failed": 0,
+  "successful": 820,
+  "failed": 1,
   "benchmark": "^NSEI",
-  "benchmark_return_63d_pct": 9.075483983286038,
+  "benchmark_return_63d_pct": 8.690420607365779,
   "benchmark_error": null,
-  "errors": [],
+  "errors": [
+    {
+      "ticker": "ENCUBE.NS",
+      "error": "empty price history"
+    }
+  ],
   "note": "Prototype output. The approved active universe is a Yahoo-verified subset, not all NSE securities."
 }
