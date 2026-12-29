@@ -1,11 +1,16 @@
 {
-  "run_timestamp_utc": "2026-12-28T12:15:37.744907+00:00",
+  "run_timestamp_utc": "2026-12-29T07:03:53.328814+00:00",
   "universe_count": 821,
-  "successful": 821,
-  "failed": 0,
+  "successful": 820,
+  "failed": 1,
   "benchmark": "^NSEI",
-  "benchmark_return_63d_pct": 8.290468399123618,
+  "benchmark_return_63d_pct": 9.407885482652167,
   "benchmark_error": null,
-  "errors": [],
+  "errors": [
+    {
+      "ticker": "ELEVATE.NS",
+      "error": "empty price history"
+    }
+  ],
   "note": "Prototype output. The approved active universe is a Yahoo-verified subset, not all NSE securities."
 }
